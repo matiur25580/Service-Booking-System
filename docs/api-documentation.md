@@ -107,3 +107,31 @@ Cancellation and rejection release reserved availability units in the same trans
 ## Error responses
 
 Validation errors return HTTP 400. Invalid credentials or expired tokens return HTTP 401. Insufficient role permissions return HTTP 403. Missing resources return HTTP 404. Conflicts such as unavailable slots or duplicate records return HTTP 409.
+
+
+## Real-time booking events (Socket.IO)
+
+The Socket.IO server shares the HTTP API origin and port. The browser must connect with the short-lived access token in the handshake auth payload; do not send the refresh cookie or place tokens in query strings.
+
+Example client connection:
+
+```js
+import { io } from "socket.io-client";
+
+const socket = io(process.env.NEXT_PUBLIC_API_URL, {
+  auth: { accessToken },
+  withCredentials: true,
+  transports: ["websocket", "polling"]
+});
+```
+
+The server verifies the access JWT, checks that the account is active and its current role matches the token, then joins the socket to a private room derived from the authenticated user ID. Clients cannot request arbitrary room membership.
+
+Server-to-client events:
+
+- `booking:created` — emitted to the customer and provider when a booking transaction commits.
+- `booking:status_updated` — emitted to both parties after a valid status transition commits.
+
+Each event contains an `event` discriminator and a sanitized `booking` summary (IDs, status, times, price/currency, service title, and party names). The status event also contains `changedBy`. Passwords, access tokens, refresh tokens, and email addresses are never included.
+
+Events are notifications, not durable messages. Clients should reconnect and refetch `GET /bookings/mine` to reconcile missed events. Socket connections must be re-authenticated with a fresh access token after expiry.
