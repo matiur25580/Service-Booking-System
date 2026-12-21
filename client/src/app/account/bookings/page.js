@@ -1,0 +1,71 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "../../../components/auth/AuthProvider";
+import ProviderLocationShare from "../../../components/location/ProviderLocationShare";
+import { apiRequest } from "../../../lib/api";
+
+const ACTIVE_TRACKING = ["on_the_way", "in_progress"];
+
+export default function MyBookingsPage() {
+  const router = useRouter();
+  const { user, accessToken, status } = useAuth();
+  const [bookings, setBookings] = useState([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (status === "unauthenticated") router.replace("/login");
+  }, [status, router]);
+
+  useEffect(() => {
+    if (status !== "authenticated" || !accessToken) return;
+    let active = true;
+    apiRequest("/bookings/mine?limit=30", { token: accessToken })
+      .then((result) => { if (active) setBookings(result.data.bookings || []); })
+      .catch((requestError) => { if (active) setError(requestError.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [status, accessToken]);
+
+  if (status !== "authenticated" || loading) {
+    return <main className="mx-auto max-w-4xl px-5 py-16 text-slate-600">Loading bookings…</main>;
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-50 px-5 py-12">
+      <section className="mx-auto max-w-4xl">
+        <Link href="/account" className="text-sm font-semibold text-indigo-600">← My account</Link>
+        <h1 className="mt-5 text-3xl font-bold text-slate-900">My bookings</h1>
+        <p className="mt-2 text-slate-600">Review your booking history and track active services.</p>
+        {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+        {!bookings.length && !error && <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-slate-600">No bookings yet.</p>}
+        <div className="mt-8 space-y-4">
+          {bookings.map((booking) => (
+            <article key={booking._id} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-900">{booking.service?.title || "Service booking"}</h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {user.role === "customer" ? `Provider: ${booking.provider?.name || "Provider"}` : `Customer: ${booking.customer?.name || "Customer"}`}
+                  </p>
+                </div>
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold capitalize text-slate-700">{booking.status?.replaceAll("_", " ")}</span>
+              </div>
+              <p className="mt-4 text-sm text-slate-600">{new Date(booking.startAt).toLocaleString()}</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">{booking.currency} {booking.priceAmount}</p>
+              {user.role === "customer" && ACTIVE_TRACKING.includes(booking.status) && (
+                <Link href={`/bookings/${booking._id}/track`} className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Track provider</Link>
+              )}
+              {user.role === "provider" && ACTIVE_TRACKING.includes(booking.status) && (
+                <ProviderLocationShare bookingId={booking._id} />
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
