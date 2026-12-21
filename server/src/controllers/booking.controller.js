@@ -181,6 +181,9 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
       }
 
       booking.status = status;
+      if (["completed", "cancelled", "rejected"].includes(status)) {
+        booking.providerLocation = undefined;
+      }
       if (status === "cancelled" || status === "rejected") {
         booking.cancellationReason = note || (status === "rejected" ? "Rejected by provider." : null);
       }
