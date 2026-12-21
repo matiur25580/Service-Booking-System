@@ -10,7 +10,7 @@ A full-stack local services marketplace connecting customers with independent se
 - **Backend:** Node.js, Express.js
 - **Database:** MongoDB, Mongoose
 - **Real-time:** Socket.IO with JWT-authenticated user rooms and booking events
-- **Authentication:** JWT access tokens and rotating refresh tokens
+- **Authentication:** JWT access tokens held in memory and rotating HttpOnly refresh-token cookies
 - **Authorization:** Role-based access control (RBAC)
 - **Maps:** Leaflet and OpenStreetMap (planned)
 - **Testing:** Jest
@@ -101,9 +101,19 @@ Service discovery supports text search, category/provider filters, currency-awar
 3. Service catalog, categories, search, filters, and moderation — implementation committed; runtime checks pending
 4. Provider availability and transactional booking engine — initial API implementation committed; transaction/concurrency tests pending
 5. Socket.IO server authentication, private user rooms, and booking-created/status-updated events — implementation committed; runtime verification pending
-6. Provider live location and customer map view
-7. Booking history, reviews, and admin dashboard
-8. Automated integration tests, security hardening, deployment, and documentation
+6. Frontend authentication UI, refresh-cookie restoration, protected account page, and Socket.IO session integration — implementation committed; runtime verification pending
+7. Provider live location and customer map view
+8. Booking history, reviews, and admin dashboard
+9. Automated integration tests, security hardening, deployment, and documentation
+
+## Frontend authentication
+
+- Visit `/register` to create a customer or provider account and `/login` to sign in.
+- `/account` is protected by the client auth state and redirects unauthenticated visitors to login.
+- The frontend attempts refresh-cookie restoration on app load; refresh/logout requests include credentials and must originate from the configured `CLIENT_URL`.
+- Access tokens stay in memory and are passed to Socket.IO; they are not persisted in localStorage or sessionStorage.
+- Set `NEXT_PUBLIC_API_URL` in `client/.env.local` to the API origin (default `http://localhost:5000`).
+- Public registration cannot create admin accounts. Provision admins through a trusted administrative process.
 
 ## Documentation
 
