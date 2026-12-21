@@ -23,6 +23,7 @@ export default function AdminDashboardPage() {
   const { user, accessToken, status } = useAuth();
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/login");
@@ -37,6 +38,27 @@ export default function AdminDashboardPage() {
       .catch((requestError) => { if (active) setError(requestError.message); });
     return () => { active = false; };
   }, [status, user, accessToken]);
+
+  async function moderateService(serviceId, nextStatus) {
+    let rejectionReason;
+    if (nextStatus === "rejected") {
+      rejectionReason = window.prompt("Please provide a rejection reason (at least 5 characters):");
+      if (!rejectionReason || rejectionReason.trim().length < 5) return;
+    }
+    try {
+      await apiRequest(`/services/${serviceId}/moderation`, {
+        method: "PATCH",
+        token: accessToken,
+        body: JSON.stringify({ status: nextStatus, ...(rejectionReason ? { rejectionReason } : {}) })
+      });
+      const refreshed = await apiRequest("/admin/dashboard", { token: accessToken });
+      setDashboard(refreshed.data);
+      setActionMessage(nextStatus === "active" ? "Service approved and published." : "Service rejected.");
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
 
   if (status !== "authenticated" || user?.role !== "admin") {
     return <main className="px-6 py-16 text-slate-600">Checking admin access…</main>;
@@ -62,6 +84,29 @@ export default function AdminDashboardPage() {
               <p className="text-sm text-slate-500">Average rating</p>
               <p className="mt-2 text-3xl font-bold text-slate-900">{Number(dashboard.stats.averageRating || 0).toFixed(1)} / 5</p>
             </article>
+          </div>
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-xl font-bold text-slate-900">Services awaiting moderation</h2>
+            {actionMessage && <p className="mt-3 text-sm font-medium text-emerald-700">{actionMessage}</p>}
+            <div className="mt-4 divide-y divide-slate-100">
+              {(dashboard.pendingServiceList || []).map((service) => (
+                <article key={service._id} className="py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold text-slate-900">{service.title}</h3>
+                      <p className="mt-1 text-sm text-slate-500">{service.provider?.name} · {service.category?.name || "Uncategorized"}</p>
+                      <p className="mt-2 max-w-2xl text-sm text-slate-600">{service.description}</p>
+                      <p className="mt-2 text-sm font-semibold text-slate-800">{service.currency} {service.priceAmount} · {service.durationMinutes} min</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => moderateService(service._id, "active")} className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white">Approve</button>
+                      <button onClick={() => moderateService(service._id, "rejected")} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700">Reject</button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+              {!(dashboard.pendingServiceList || []).length && <p className="py-4 text-sm text-slate-500">No services are waiting for review.</p>}
+            </div>
           </div>
           <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
