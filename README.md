@@ -9,7 +9,7 @@ A full-stack local services marketplace connecting customers with independent se
 - **Frontend:** Next.js App Router, JavaScript, Tailwind CSS
 - **Backend:** Node.js, Express.js
 - **Database:** MongoDB, Mongoose
-- **Real-time:** Socket.IO (planned)
+- **Real-time:** Socket.IO with JWT-authenticated user rooms and booking events
 - **Authentication:** JWT access tokens and rotating refresh tokens
 - **Authorization:** Role-based access control (RBAC)
 - **Maps:** Leaflet and OpenStreetMap (planned)
@@ -90,7 +90,9 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Validate request bodies, path parameters, and query strings before controller execution.
 - Provider ownership is checked in database queries, not trusted from request payloads.
 - Never rely on client-side availability checks to prevent double booking.
-- Run integration and concurrency tests before production deployment.
+- Socket.IO authenticates the access token during the handshake and joins only a server-derived private user room.
+- Booking events are emitted only after the MongoDB transaction commits; MongoDB remains the source of truth.
+- Run integration, socket authorization, and concurrency tests before production deployment.
 
 ## Development roadmap
 
@@ -98,7 +100,7 @@ Service discovery supports text search, category/provider filters, currency-awar
 2. Authentication, refresh tokens, and RBAC — implementation committed; runtime checks pending
 3. Service catalog, categories, search, filters, and moderation — implementation committed; runtime checks pending
 4. Provider availability and transactional booking engine — initial API implementation committed; transaction/concurrency tests pending
-5. Socket.IO notifications and booking status updates
+5. Socket.IO server authentication, private user rooms, and booking-created/status-updated events — implementation committed; runtime verification pending
 6. Provider live location and customer map view
 7. Booking history, reviews, and admin dashboard
 8. Automated integration tests, security hardening, deployment, and documentation
