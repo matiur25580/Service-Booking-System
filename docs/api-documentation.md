@@ -64,12 +64,13 @@ Returns the authenticated user's public profile.
 
 - Cookie name: `refreshToken`
 - HttpOnly: enabled
-- SameSite: Strict
+- SameSite: Strict in development; None + Secure in production to support a separately hosted frontend/API.
 - Secure: enabled in production
 - Cookie path: `/api/v1/auth`
 - Refresh session lifetime: 7 days
 - Browser requests must use `credentials: "include"` (or Axios `withCredentials: true`).
 - CORS must allow the exact frontend origin configured by `CLIENT_URL`.
+- Refresh and logout requests must include that exact `Origin`; the API rejects missing or untrusted origins as a CSRF defense.
 
 ## Roles and security
 
