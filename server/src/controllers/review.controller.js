@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
 import Review from "../models/Review.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -13,9 +14,6 @@ export const createReview = asyncHandler(async (req, res) => {
   if (!booking) {
     return res.status(404).json({ success: false, message: "A completed booking owned by you was not found." });
   }
-
-  const existing = await Review.findOne({ booking: booking._id }).select("_id");
-  if (existing) return res.status(409).json({ success: false, message: "This booking has already been reviewed." });
 
   try {
     const review = await Review.create({
@@ -38,7 +36,7 @@ export const createReview = asyncHandler(async (req, res) => {
 
 export const listReviews = asyncHandler(async (req, res) => {
   const { serviceId, providerId, page, limit } = req.validated.query;
-  const filter = serviceId ? { service: serviceId } : { provider: providerId };
+  const filter = serviceId ? { service: new mongoose.Types.ObjectId(serviceId) } : { provider: new mongoose.Types.ObjectId(providerId) };
   const [reviews, total, summary] = await Promise.all([
     Review.find(filter)
       .populate({ path: "customer", select: "name" })
@@ -49,7 +47,7 @@ export const listReviews = asyncHandler(async (req, res) => {
       .lean(),
     Review.countDocuments(filter),
     Review.aggregate([
-      { $match: serviceId ? { service: (await import("mongoose")).default.Types.ObjectId.createFromHexString(serviceId) } : { provider: (await import("mongoose")).default.Types.ObjectId.createFromHexString(providerId) } },
+      { $match: filter },
       { $group: { _id: null, averageRating: { $avg: "$rating" }, totalReviews: { $sum: 1 } } }
     ])
   ]);
