@@ -58,8 +58,10 @@ export default function HomePage() {
         </p>
         <div className="mt-9 flex flex-wrap gap-3">
           {user ? (
-            <Link href="/services" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Browse services</Link>
-            <Link href="/account" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">Go to my account</Link>
+            <>
+              <Link href="/services" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Browse services</Link>
+              <Link href="/account" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">Go to my account</Link>
+            </>
           ) : (
             <>
               <Link href="/services" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Browse services</Link>
