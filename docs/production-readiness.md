@@ -29,6 +29,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 ## Database and booking integrity
 
 - [ ] Confirm all production indexes exist, including unique availability slot and review-per-booking indexes.
+- [ ] Verify the replica-set-backed API integration suite passes in CI.
 - [ ] Test two concurrent booking requests for the same slot; only one must succeed.
 - [ ] Test transaction rollback when any slot in a multi-slot booking is unavailable.
 - [ ] Test slot release on cancellation and provider rejection.
@@ -47,11 +48,11 @@ This checklist is the release gate for the Service Booking System. A successful 
 
 - [ ] Wait for the GitHub Actions CI workflow to pass on the release commit.
 - [ ] Deploy to staging before production.
-- [ ] Run API smoke tests and end-to-end booking tests against staging.
+- [ ] Run API smoke tests and browser end-to-end booking tests against staging.
 - [ ] Verify health endpoint: `GET /api/v1/health`.
 - [ ] Configure uptime/error monitoring and alerting.
 - [ ] Document rollback steps and confirm a previous deployment can be restored.
 
 ## Current automation scope
 
-The GitHub Actions workflow runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. It does not currently provision MongoDB, run database integration tests, deploy the application, or verify live browser/geolocation behavior.
+GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite now includes a replica-set-backed API integration journey. It does not deploy the application or verify live browser, Socket.IO, provider-location, or staging behavior.
