@@ -1,11 +1,8 @@
 import { Router } from "express";
-import { updateProviderLocation, getBookingLocation } from "../controllers/booking-location.controller.js";
 import {
   createBooking,
   listMyBookings,
-  updateBookingStatus,
-  updateProviderLocation,
-  getBookingLocation
+  updateBookingStatus
 } from "../controllers/booking.controller.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
