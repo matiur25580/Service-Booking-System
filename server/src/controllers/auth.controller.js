@@ -11,7 +11,7 @@ const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const cookieOptions = () => ({
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "strict",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
   path: "/api/v1/auth",
   maxAge: REFRESH_TOKEN_TTL_MS
 });
@@ -19,7 +19,7 @@ const cookieOptions = () => ({
 const clearRefreshCookie = (res) => res.clearCookie("refreshToken", {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "strict",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
   path: "/api/v1/auth"
 });
 
