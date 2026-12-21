@@ -11,12 +11,21 @@ export default function ProviderLocationShare({ bookingId }) {
   const watchId = useRef(null);
   const lastSentAt = useRef(0);
 
-  const stopSharing = () => {
+  const stopSharing = async () => {
     if (watchId.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchId.current);
     }
     watchId.current = null;
     setSharing(false);
+    try {
+      await apiRequest(`/bookings/${bookingId}/location`, {
+        method: "DELETE",
+        token: accessToken
+      });
+      setMessage("Location sharing stopped and the last shared position was cleared.");
+    } catch (error) {
+      setMessage(error.message);
+    }
   };
 
   useEffect(() => () => {
@@ -47,7 +56,7 @@ export default function ProviderLocationShare({ bookingId }) {
         setSharing(true);
       } catch (error) {
         setMessage(error.message);
-        stopSharing();
+        void stopSharing();
       }
     }, (error) => {
       setMessage(error.code === 1 ? "Location permission was denied." : "Unable to read your location. Please try again.");
