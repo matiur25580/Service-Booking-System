@@ -1,3 +1,8 @@
+"use client";
+
+import Link from "next/link";
+import { useAuth } from "../components/auth/AuthProvider";
+
 const highlights = [
   {
     title: "Find trusted professionals",
@@ -14,9 +19,32 @@ const highlights = [
 ];
 
 export default function HomePage() {
+  const { user, status, logout } = useAuth();
+
+  const signOut = async () => logout();
+
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
-      <section className="mx-auto flex min-h-[72vh] max-w-6xl flex-col justify-center px-6 py-20">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+        <Link href="/" className="text-lg font-bold tracking-tight">Service Booking</Link>
+        <div className="flex items-center gap-3">
+          {status === "authenticated" ? (
+            <>
+              <Link href="/account" className="text-sm font-semibold text-slate-700 hover:text-indigo-600">My account</Link>
+              <button onClick={signOut} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Sign out</button>
+            </>
+          ) : status === "loading" ? (
+            <span className="text-sm text-slate-500">Checking session…</span>
+          ) : (
+            <>
+              <Link href="/login" className="text-sm font-semibold text-slate-700 hover:text-indigo-600">Sign in</Link>
+              <Link href="/register" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Create account</Link>
+            </>
+          )}
+        </div>
+      </nav>
+
+      <section className="mx-auto flex min-h-[65vh] max-w-6xl flex-col justify-center px-6 py-16">
         <p className="mb-5 text-sm font-semibold uppercase tracking-[0.2em] text-indigo-600">
           Local services, made simpler
         </p>
@@ -24,17 +52,19 @@ export default function HomePage() {
           Book the right professional, at the right time.
         </h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600">
-          Service Booking is being built to connect customers with reliable local
-          professionals through a clear, convenient booking experience.
+          Discover reliable local professionals, choose a convenient time, and keep your service bookings organized.
         </p>
         <div className="mt-9 flex flex-wrap gap-3">
-          <span className="rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">
-            Project in development
-          </span>
-          <span className="rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">
-            Customer · Provider · Admin
-          </span>
+          {user ? (
+            <Link href="/account" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Go to my account</Link>
+          ) : (
+            <>
+              <Link href="/register" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Get started</Link>
+              <Link href="/login" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">I already have an account</Link>
+            </>
+          )}
         </div>
+        <p className="mt-5 text-sm text-slate-500">Customer · Provider · Admin</p>
       </section>
 
       <section className="mx-auto grid max-w-6xl gap-5 px-6 pb-20 md:grid-cols-3">
