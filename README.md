@@ -2,7 +2,7 @@
 
 A real-time local services marketplace that connects customers with service providers such as electricians, plumbers, salons, and other local professionals.
 
-> **Current status:** Phase 1 foundation. Authentication, service discovery, booking, real-time updates, and tracking are planned features—not yet implemented.
+> **Current status:** Phase 1 foundation and initial authentication module are implemented. Service discovery, booking, real-time updates, and tracking remain planned.
 
 ## Planned technology
 
@@ -72,6 +72,7 @@ A real-time local services marketplace that connects customers with service prov
    ```
 
 4. Update `MONGODB_URI` in `server/.env` with your local or Atlas connection string.
+5. Replace `JWT_ACCESS_SECRET` with a unique random secret of at least 32 characters. Never reuse a development secret in production.
 
 5. Start frontend and backend together:
 
@@ -93,6 +94,8 @@ Run a workspace independently with `npm run dev:client` or `npm run dev:server`.
 | PORT | Express server port |
 | CLIENT_URL | Allowed frontend origin for CORS |
 | MONGODB_URI | MongoDB connection string |
+| JWT_ACCESS_SECRET | Strong secret used to sign access tokens |
+| JWT_ACCESS_EXPIRES_IN | Access-token lifetime, e.g. `15m` |
 
 Never commit real credentials or production secrets.
 
@@ -106,6 +109,20 @@ Never commit real credentials or production secrets.
 6. Provider live location and customer map view
 7. Booking history, reviews, and admin dashboard
 8. Automated tests, security hardening, deployment, and documentation
+
+## Authentication API
+
+Base path: `/api/v1/auth`
+
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/register` | Public | Create a customer or provider account |
+| POST | `/login` | Public | Verify credentials and issue tokens |
+| POST | `/refresh` | Refresh cookie | Rotate refresh token and issue a new access token |
+| POST | `/logout` | Refresh cookie | Revoke the current refresh session |
+| GET | `/me` | Bearer access token | Return the authenticated account |
+
+The access token is returned in the JSON response and should be sent as `Authorization: Bearer <token>`. The refresh token is stored in an HttpOnly, SameSite=Strict cookie; browser requests to auth endpoints must include credentials. Refresh tokens are opaque, stored only as SHA-256 hashes in MongoDB, rotated on refresh, and revocable on logout. Public registration cannot create admin accounts.
 
 ## Engineering principles
 
