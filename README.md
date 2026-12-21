@@ -173,3 +173,12 @@ Implementation is committed for these phases. Runtime verification remains depen
 - API documentation: [docs/api-documentation.md](docs/api-documentation.md)
 - Production readiness: [docs/production-readiness.md](docs/production-readiness.md)
 - Testing strategy: [docs/testing-strategy.md](docs/testing-strategy.md)
+
+
+## Browser end-to-end testing
+
+- Playwright Chromium tests cover customer service discovery/search, the authenticated service availability-to-booking journey, and recovery from a booking conflict.
+- Browser tests mock the API at the network boundary; they do not require a live MongoDB database or real accounts.
+- Install browsers with `npx playwright install chromium`, then run `npm run test:e2e --workspace=client`.
+- GitHub Actions installs Chromium and runs the browser suite after the backend Jest suite and frontend production build.
+- These tests verify the customer marketplace UI journey; provider/admin browser coverage, real Socket.IO delivery, and staging smoke tests remain outstanding.
