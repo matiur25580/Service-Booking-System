@@ -30,6 +30,7 @@ export default function HomePage() {
         <div className="flex items-center gap-3">
           {status === "authenticated" ? (
             <>
+              <Link href="/services" className="text-sm font-semibold text-slate-700 hover:text-indigo-600">Explore services</Link>
               <Link href="/account" className="text-sm font-semibold text-slate-700 hover:text-indigo-600">My account</Link>
               <button onClick={signOut} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Sign out</button>
             </>
@@ -37,6 +38,7 @@ export default function HomePage() {
             <span className="text-sm text-slate-500">Checking session…</span>
           ) : (
             <>
+              <Link href="/services" className="text-sm font-semibold text-slate-700 hover:text-indigo-600">Explore services</Link>
               <Link href="/login" className="text-sm font-semibold text-slate-700 hover:text-indigo-600">Sign in</Link>
               <Link href="/register" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Create account</Link>
             </>
@@ -56,10 +58,12 @@ export default function HomePage() {
         </p>
         <div className="mt-9 flex flex-wrap gap-3">
           {user ? (
-            <Link href="/account" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Go to my account</Link>
+            <Link href="/services" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Browse services</Link>
+            <Link href="/account" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">Go to my account</Link>
           ) : (
             <>
-              <Link href="/register" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Get started</Link>
+              <Link href="/services" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Browse services</Link>
+              <Link href="/register" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">Get started</Link>
               <Link href="/login" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">I already have an account</Link>
             </>
           )}
