@@ -16,12 +16,7 @@ const validService = {
 
 describe("service catalog validators", () => {
   it("accepts a valid service listing and defaults currency and images", () => {
-    const result = serviceCreateSchema.safeParse({
-      body: validService,
-      params: {},
-      query: {}
-    });
-
+    const result = serviceCreateSchema.safeParse({ body: validService, params: {}, query: {} });
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.body.currency).toBe("INR");
@@ -35,7 +30,15 @@ describe("service catalog validators", () => {
       params: {},
       query: {}
     });
+    expect(result.success).toBe(false);
+  });
 
+  it("requires service duration to use 15-minute increments", () => {
+    const result = serviceCreateSchema.safeParse({
+      body: { ...validService, durationMinutes: 50 },
+      params: {},
+      query: {}
+    });
     expect(result.success).toBe(false);
   });
 
@@ -45,7 +48,6 @@ describe("service catalog validators", () => {
       params: {},
       query: { page: "2", minPrice: "100", maxPrice: "900", currency: "inr", sort: "price_asc" }
     });
-
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.query.page).toBe(2);
@@ -57,21 +59,15 @@ describe("service catalog validators", () => {
 
   it("requires currency when filtering or sorting by price", () => {
     const result = serviceListSchema.safeParse({
-      body: {},
-      params: {},
-      query: { minPrice: "100", sort: "price_asc" }
+      body: {}, params: {}, query: { minPrice: "100", sort: "price_asc" }
     });
-
     expect(result.success).toBe(false);
   });
 
   it("rejects an inverted price range", () => {
     const result = serviceListSchema.safeParse({
-      body: {},
-      params: {},
-      query: { minPrice: "900", maxPrice: "100" }
+      body: {}, params: {}, query: { minPrice: "900", maxPrice: "100" }
     });
-
     expect(result.success).toBe(false);
   });
 
@@ -81,17 +77,13 @@ describe("service catalog validators", () => {
       params: { id: "507f1f77bcf86cd799439011" },
       query: {}
     });
-
     expect(result.success).toBe(false);
   });
 
   it("does not allow an empty service update", () => {
     const result = serviceUpdateSchema.safeParse({
-      body: {},
-      params: { id: "507f1f77bcf86cd799439011" },
-      query: {}
+      body: {}, params: { id: "507f1f77bcf86cd799439011" }, query: {}
     });
-
     expect(result.success).toBe(false);
   });
 });
