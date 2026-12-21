@@ -2,13 +2,14 @@ import { z } from "zod";
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid ID.");
 const currencyCode = z.string().trim().regex(/^[A-Za-z]{3}$/).transform((value) => value.toUpperCase());
+const durationMinutes = z.number().int().min(15).max(1440).multipleOf(15);
 const serviceFields = {
   title: z.string().trim().min(4).max(120),
   description: z.string().trim().min(20).max(3000),
   categoryId: objectId,
   priceAmount: z.number().finite().min(0).max(100000000),
   currency: currencyCode.optional().default("INR"),
-  durationMinutes: z.number().int().min(15).max(1440),
+  durationMinutes,
   images: z.array(z.string().url().max(2048)).max(8).optional().default([])
 };
 
@@ -25,7 +26,7 @@ export const serviceUpdateSchema = z.object({
     categoryId: serviceFields.categoryId.optional(),
     priceAmount: serviceFields.priceAmount.optional(),
     currency: currencyCode.optional(),
-    durationMinutes: serviceFields.durationMinutes.optional(),
+    durationMinutes: durationMinutes.optional(),
     images: z.array(z.string().url().max(2048)).max(8).optional()
   }).refine((value) => Object.keys(value).length > 0, "Provide at least one field to update."),
   params: z.object({ id: objectId }),
