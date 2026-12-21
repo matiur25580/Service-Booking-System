@@ -23,6 +23,12 @@ const bookingSchema = new mongoose.Schema({
     index: true
   },
   cancellationReason: { type: String, trim: true, maxlength: 500, default: null },
+  providerLocation: {
+    latitude: { type: Number, min: -90, max: 90 },
+    longitude: { type: Number, min: -180, max: 180 },
+    accuracy: { type: Number, min: 0, max: 10000 },
+    updatedAt: { type: Date }
+  },
   statusHistory: [{
     status: {
       type: String,
