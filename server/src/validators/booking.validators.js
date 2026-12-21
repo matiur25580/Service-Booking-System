@@ -67,3 +67,13 @@ export const bookingListSchema = z.object({
     status: z.enum(["pending", "confirmed", "on_the_way", "in_progress", "completed", "cancelled", "rejected"]).optional()
   })
 });
+
+export const bookingLocationSchema = z.object({
+  body: z.object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    accuracy: z.number().min(0).max(10000).optional()
+  }),
+  params: z.object({ id: objectId }),
+  query: z.object({})
+});
