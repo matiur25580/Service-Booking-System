@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Category from "../models/Category.js";
 import Service from "../models/Service.js";
+import AdminAuditLog from "../models/AdminAuditLog.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
 const servicePopulation = [
@@ -144,6 +145,13 @@ export const moderateService = asyncHandler(async (req, res) => {
   service.status = status;
   service.rejectionReason = status === "rejected" ? rejectionReason : null;
   await service.save();
+  await AdminAuditLog.create({
+    actor: req.user._id,
+    action: status === "active" ? "service.approved" : "service.rejected",
+    targetType: "Service",
+    targetId: service._id,
+    metadata: { serviceTitle: service.title, providerId: service.provider, rejectionReason: service.rejectionReason }
+  });
 
   return res.status(200).json({
     success: true,
