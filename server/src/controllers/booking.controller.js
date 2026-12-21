@@ -3,6 +3,7 @@ import AvailabilitySlot from "../models/AvailabilitySlot.js";
 import Booking from "../models/Booking.js";
 import Service from "../models/Service.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { emitBookingCreated, emitBookingStatusUpdated } from "../realtime/booking.events.js";
 
 const SLOT_MS = 15 * 60 * 1000;
 const bookingPopulation = [
@@ -97,6 +98,7 @@ export const createBooking = asyncHandler(async (req, res) => {
   }
 
   await createdBooking.populate(bookingPopulation);
+  emitBookingCreated(req.app.get("io"), createdBooking);
   return res.status(201).json({
     success: true,
     message: "Booking request created. Waiting for provider confirmation.",
@@ -191,5 +193,6 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
   }
 
   await updatedBooking.populate(bookingPopulation);
+  emitBookingStatusUpdated(req.app.get("io"), updatedBooking, req.user._id);
   return res.status(200).json({ success: true, message: "Booking status updated.", data: { booking: updatedBooking } });
 });
