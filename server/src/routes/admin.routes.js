@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getAdminDashboard, listAdminUsers } from "../controllers/admin.controller.js";
+import { getAdminDashboard, listAdminUsers, listAdminAuditLogs } from "../controllers/admin.controller.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
 import { validate } from "../middlewares/validate.js";
@@ -19,5 +19,6 @@ const userListSchema = z.object({
 router.use(authenticate, authorize("admin"));
 router.get("/dashboard", getAdminDashboard);
 router.get("/users", validate(userListSchema), listAdminUsers);
+router.get("/audit-logs", validate(userListSchema), listAdminAuditLogs);
 
 export default router;
