@@ -1,8 +1,8 @@
 # Service Booking System
 
-A real-time local services marketplace that connects customers with service providers such as electricians, plumbers, salons, and other local professionals.
+A full-stack local services marketplace connecting customers with independent service providers.
 
-> **Current status:** Phase 1 foundation, Phase 2 authentication/RBAC, and the initial Phase 3 service catalog API are implemented. Runtime and database integration testing remain to be completed locally.
+> **Current status:** Phases 1–3 and the initial Phase 4 availability/booking API are implemented in the repository. Runtime, transaction, and database integration tests still need to be run locally.
 
 ## Technology
 
@@ -25,7 +25,6 @@ A real-time local services marketplace that connects customers with service prov
 
 ## Repository structure
 
-```text
 .
 ├── client/                 # Next.js frontend
 ├── server/
@@ -39,25 +38,20 @@ A real-time local services marketplace that connects customers with service prov
 │       └── validators/
 ├── docs/
 └── package.json            # npm workspaces
-```
 
 ## Local setup
 
-Requirements: Node.js 20+, npm 10+, and MongoDB.
+Requirements: Node.js 20+, npm 10+, and MongoDB configured as a replica set for transaction support.
 
-```bash
-git clone https://github.com/matiur25580/Service-Booking-System.git
-cd Service-Booking-System
-npm install
-cp server/.env.example server/.env
-```
+    git clone https://github.com/matiur25580/Service-Booking-System.git
+    cd Service-Booking-System
+    npm install
+    cp server/.env.example server/.env
 
-Set `MONGODB_URI`, `CLIENT_URL`, and a unique `JWT_ACCESS_SECRET` in `server/.env`. Then run:
+Set MONGODB_URI, CLIENT_URL, and a unique JWT_ACCESS_SECRET in server/.env. Then run:
 
-```bash
-npm run dev
-npm test
-```
+    npm run dev
+    npm test
 
 Frontend: http://localhost:3000  
 API: http://localhost:5000  
@@ -65,58 +59,45 @@ Health: http://localhost:5000/api/v1/health
 
 ## API overview
 
-Base URL: `/api/v1`
+Base URL: /api/v1
 
-### Authentication
+| Feature | Main endpoints |
+| --- | --- |
+| Authentication | /auth/register, /auth/login, /auth/refresh, /auth/logout, /auth/me |
+| Categories | GET/POST /categories, PATCH/DELETE /categories/:id |
+| Services | GET /services, GET /services/:id, GET /services/mine, POST/PATCH/DELETE /services |
+| Availability | GET/POST /availability, GET /availability/mine, DELETE /availability/:id |
+| Bookings | POST /bookings, GET /bookings/mine, PATCH /bookings/:id/status |
 
-| Method | Endpoint | Access | Purpose |
-| --- | --- | --- | --- |
-| POST | `/auth/register` | Public | Register customer/provider |
-| POST | `/auth/login` | Public | Login |
-| POST | `/auth/refresh` | Refresh cookie + trusted origin | Rotate refresh session |
-| POST | `/auth/logout` | Refresh cookie + trusted origin | Revoke refresh session |
-| GET | `/auth/me` | Authenticated | Current user |
+Service discovery supports text search, category/provider filters, currency-aware price filters, sorting, and pagination. New service listings require admin approval.
 
-### Categories
+## Booking design
 
-| Method | Endpoint | Access | Purpose |
-| --- | --- | --- | --- |
-| GET | `/categories` | Public | List active categories |
-| POST | `/categories` | Admin | Create category |
-| PATCH | `/categories/:id` | Admin | Update category |
-| DELETE | `/categories/:id` | Admin | Deactivate category; blocked while active/pending services depend on it |
+- Providers publish availability for an active service in 15-minute units.
+- Service durations must be multiples of 15 minutes.
+- Booking creation reserves every required consecutive slot and creates the booking in one MongoDB transaction.
+- A unique provider/start-time index prevents duplicate availability inventory; a unique booking slot index is a second reservation guard.
+- Concurrent booking attempts cannot both commit the same slots.
+- Customer cancellation and provider rejection release reserved slots transactionally.
+- Booking transitions are role-checked and recorded in status history.
 
-### Services
-
-| Method | Endpoint | Access | Purpose |
-| --- | --- | --- | --- |
-| GET | `/services` | Public | Search and filter active services |
-| GET | `/services/:id` | Public | Service details for active listing |
-| GET | `/services/mine` | Provider | List own service listings |
-| POST | `/services` | Provider | Create listing; starts in pending review |
-| PATCH | `/services/:id` | Owning provider | Update own listing; resubmits for review |
-| DELETE | `/services/:id` | Owning provider | Deactivate own listing |
-| PATCH | `/services/:id/moderation` | Admin | Approve or reject listing |
-
-Public listing query parameters: `q`, `category` (category slug), `providerId`, `minPrice`, `maxPrice`, `currency`, `page`, `limit`, and `sort` (`newest`, `price_asc`, `price_desc`). Price filtering/sorting requires an explicit currency so values in different currencies are never compared as if equivalent. Page size is capped at 50.
-
-New or provider-edited services are not publicly visible until an admin approves them. Rejecting a listing requires a reason. Provider ownership is checked in the database query, not trusted from request payloads.
+**MongoDB requirement:** multi-document transactions require a replica set or sharded cluster. A standalone MongoDB instance does not support this workflow.
 
 ## Security and engineering notes
 
 - Public registration cannot create admin accounts.
 - Access tokens should remain in memory; refresh tokens are HttpOnly cookies and only their hashes are stored.
 - Validate request bodies, path parameters, and query strings before controller execution.
-- Keep business logic in controllers/services, not route definitions.
-- Prevent double booking with atomic database operations and database indexes when the booking phase is implemented.
-- Add integration tests for authorization and persistence before production deployment.
+- Provider ownership is checked in database queries, not trusted from request payloads.
+- Never rely on client-side availability checks to prevent double booking.
+- Run integration and concurrency tests before production deployment.
 
 ## Development roadmap
 
-1. Project foundation and architecture — implemented
-2. Authentication, refresh tokens, and RBAC — implementation committed; runtime tests pending
-3. Service catalog, categories, search, filters, and moderation — initial API implementation committed; runtime tests pending
-4. Provider availability and concurrency-safe booking engine
+1. Project foundation and architecture — implementation committed; runtime checks pending
+2. Authentication, refresh tokens, and RBAC — implementation committed; runtime checks pending
+3. Service catalog, categories, search, filters, and moderation — implementation committed; runtime checks pending
+4. Provider availability and transactional booking engine — initial API implementation committed; transaction/concurrency tests pending
 5. Socket.IO notifications and booking status updates
 6. Provider live location and customer map view
 7. Booking history, reviews, and admin dashboard
@@ -124,6 +105,6 @@ New or provider-edited services are not publicly visible until an admin approves
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Database design](docs/database-design.md)
-- [API documentation](docs/api-documentation.md)
+- Architecture: docs/architecture.md
+- Database design: docs/database-design.md
+- API documentation: docs/api-documentation.md
