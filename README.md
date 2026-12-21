@@ -2,7 +2,7 @@
 
 A full-stack local services marketplace connecting customers with independent service providers.
 
-> **Current status:** Phases 1–11 have implementation commits. Phase 11 adds customer-facing service discovery, service details, availability selection, and booking requests. Phase 10 adds replica-set-backed API integration coverage for authentication, service moderation, booking concurrency, booking lifecycle, reviews, and admin audit data. GitHub Actions and live runtime results must still be checked independently.
+> **Current status:** Phases 1–12 have implementation commits. Phase 11 adds customer-facing service discovery, service details, availability selection, and booking requests. Phase 10 adds replica-set-backed API integration coverage for authentication, service moderation, booking concurrency, booking lifecycle, reviews, and admin audit data. GitHub Actions and live runtime results must still be checked independently.
 
 ## Technology
 
@@ -13,7 +13,7 @@ A full-stack local services marketplace connecting customers with independent se
 - **Authentication:** JWT access tokens held in memory and rotating HttpOnly refresh-token cookies
 - **Authorization:** Role-based access control (RBAC)
 - **Maps:** Leaflet and OpenStreetMap
-- **Testing:** Jest, Supertest, mongodb-memory-server replica set
+- **Testing:** Jest, Supertest, mongodb-memory-server replica set, Playwright Chromium
 - **API tooling:** Postman
 - **Deployment target:** Render
 
@@ -61,6 +61,8 @@ npm run dev
 npm test
 npm run test:ci
 npm run build --workspace=client
+npx playwright install chromium
+npm run test:e2e
 ```
 
 The integration suite starts its own single-node MongoDB replica set through mongodb-memory-server; a separate local MongoDB instance is not required to run Jest integration tests.
@@ -114,8 +116,9 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Unit tests cover validators and role authorization.
 - The API integration suite uses Supertest and an ephemeral MongoDB replica set.
 - The critical integration journey covers customer/provider registration, refresh-token rotation and replay rejection, admin-only service approval, audit-log creation, simultaneous booking attempts, provider booking transitions, and duplicate-review prevention.
-- GitHub Actions runs the Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`.
-- The integration suite does not yet verify Socket.IO private-room delivery, provider-location privacy, real-browser flows, or a deployed staging environment.
+- GitHub Actions runs the Jest suite with coverage, builds the Next.js frontend, and executes Playwright customer marketplace browser journeys on pushes and pull requests targeting `main`.
+- The Playwright suite uses mocked API responses and covers marketplace search, booking submission, and booking-conflict recovery.
+- Provider/admin browser journeys, real Socket.IO private-room delivery, provider-location privacy, and a deployed staging environment remain unverified.
 
 Run:
 
@@ -137,6 +140,7 @@ npm run build --workspace=client
 9. Validation tests, authentication rate limits, CI workflow, and production readiness
 10. Replica-set-backed API integration tests for critical business journeys
 11. Customer marketplace browsing, service details, availability selection, and booking request UI
+12. Playwright Chromium end-to-end tests for customer marketplace journeys
 
 Implementation is committed for these phases. Runtime verification remains dependent on a successful local or GitHub Actions test/build run and staging checks.
 
