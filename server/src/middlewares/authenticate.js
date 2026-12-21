@@ -1,0 +1,24 @@
+import { verifyAccessToken } from "../utils/tokens.js";
+import User from "../models/User.js";
+
+export const authenticate = async (req, res, next) => {
+  try {
+    const authorization = req.headers.authorization;
+    if (!authorization?.startsWith("Bearer ")) {
+      return res.status(401).json({ success: false, message: "Authentication required." });
+    }
+
+    const token = authorization.slice(7);
+    const payload = verifyAccessToken(token);
+    const user = await User.findById(payload.sub).select("_id name email role isActive");
+
+    if (!user || !user.isActive || user.role !== payload.role) {
+      return res.status(401).json({ success: false, message: "Invalid or inactive account." });
+    }
+
+    req.user = user;
+    next();
+  } catch {
+    return res.status(401).json({ success: false, message: "Invalid or expired access token." });
+  }
+};
