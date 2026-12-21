@@ -7,7 +7,13 @@ const serviceSchema = new mongoose.Schema({
   description: { type: String, required: true, trim: true, minlength: 20, maxlength: 3000 },
   priceAmount: { type: Number, required: true, min: 0, max: 100000000 },
   currency: { type: String, required: true, uppercase: true, default: "INR", match: /^[A-Z]{3}$/ },
-  durationMinutes: { type: Number, required: true, min: 15, max: 1440 },
+  durationMinutes: {
+    type: Number,
+    required: true,
+    min: 15,
+    max: 1440,
+    validate: { validator: (value) => value % 15 === 0, message: "Duration must be a multiple of 15 minutes." }
+  },
   images: [{ type: String, trim: true, maxlength: 2048 }],
   status: {
     type: String,
