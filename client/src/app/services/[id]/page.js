@@ -20,7 +20,7 @@ function localDateValue(date) {
 function validStartSlots(slots, durationMinutes) {
   const byStart = new Map(slots.map((slot) => [new Date(slot.startAt).getTime(), slot]));
   const required = durationMinutes / 15;
-  return slots.filter((slot) => {
+  return slots.filter((slot) => new Date(slot.startAt).getTime() > Date.now()).filter((slot) => {
     const start = new Date(slot.startAt).getTime();
     return Array.from({ length: required }, (_, index) => byStart.get(start + index * SLOT_MS)).every(Boolean);
   });
