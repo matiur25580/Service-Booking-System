@@ -89,6 +89,7 @@ export default function ServiceDetailsPage() {
     } catch (requestError) {
       setError(requestError.message);
       if (requestError.status === 409) {
+        setSelectedStart("");
         const from = new Date(`${date}T00:00:00`);
         const to = new Date(from.getTime() + DAY_MS);
         const query = new URLSearchParams({ serviceId: service._id, from: from.toISOString(), to: to.toISOString() });
