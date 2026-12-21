@@ -1,5 +1,4 @@
 import Booking from "../models/Booking.js";
-import Category from "../models/Category.js";
 import Review from "../models/Review.js";
 import Service from "../models/Service.js";
 import User from "../models/User.js";
@@ -17,6 +16,7 @@ export const getAdminDashboard = asyncHandler(async (req, res) => {
     completedBookings,
     totalReviews,
     recentBookings,
+    pendingServiceList,
     reviewSummary
   ] = await Promise.all([
     User.countDocuments(),
@@ -29,6 +29,7 @@ export const getAdminDashboard = asyncHandler(async (req, res) => {
     Booking.countDocuments({ status: "completed" }),
     Review.countDocuments(),
     Booking.find().populate({ path: "service", select: "title" }).populate({ path: "customer", select: "name" }).populate({ path: "provider", select: "name" }).sort({ createdAt: -1 }).limit(8).lean(),
+    Service.find({ status: "pending_review" }).populate({ path: "provider", select: "name email" }).populate({ path: "category", select: "name" }).sort({ createdAt: 1 }).limit(20).lean(),
     Review.aggregate([{ $group: { _id: null, averageRating: { $avg: "$rating" } } }])
   ]);
 
@@ -40,7 +41,8 @@ export const getAdminDashboard = asyncHandler(async (req, res) => {
         totalBookings, pendingBookings, completedBookings, totalReviews,
         averageRating: reviewSummary[0]?.averageRating || 0
       },
-      recentBookings
+      recentBookings,
+      pendingServiceList
     }
   });
 });
