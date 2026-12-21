@@ -1,0 +1,57 @@
+# Production Readiness Checklist
+
+This checklist is the release gate for the Service Booking System. A successful CI run is necessary, but it does not replace a staging deployment and real integration tests.
+
+## Environment and secrets
+
+- [ ] Set `NODE_ENV=production`.
+- [ ] Set `MONGODB_URI` to a production MongoDB deployment.
+- [ ] Use a MongoDB replica set or sharded cluster; booking transactions require transaction support.
+- [ ] Set `CLIENT_URL` to the exact HTTPS frontend origin.
+- [ ] Set a unique, cryptographically random `JWT_ACCESS_SECRET` (at least 32 random bytes); never reuse the example value.
+- [ ] Set `JWT_ACCESS_EXPIRES_IN` to the approved short access-token lifetime.
+- [ ] Configure the frontend `NEXT_PUBLIC_API_URL` to the HTTPS API origin.
+- [ ] Keep secrets in the hosting provider's secret/environment settings, never in Git.
+
+## API and security
+
+- [ ] Confirm HTTPS is enforced at the hosting edge; browser geolocation requires a secure context.
+- [ ] Verify CORS allows only the intended frontend origin and credentials.
+- [ ] Keep Helmet enabled and request body size limits in place.
+- [ ] Verify login, registration, and refresh rate limits in staging.
+- [ ] The included express-rate-limit default memory store is per process. Use a shared store (for example Redis) before running multiple API instances so limits are consistent across instances.
+- [ ] Confirm admin registration is disabled and admin accounts are provisioned through a trusted process.
+- [ ] Verify customer/provider/admin authorization for every protected route.
+- [ ] Confirm refresh cookies are HttpOnly, Secure in production, and use the configured SameSite policy.
+- [ ] Review logs to ensure passwords, access tokens, refresh tokens, and sensitive location data are never logged.
+- [ ] Define a retention policy for provider location and admin audit data.
+
+## Database and booking integrity
+
+- [ ] Confirm all production indexes exist, including unique availability slot and review-per-booking indexes.
+- [ ] Test two concurrent booking requests for the same slot; only one must succeed.
+- [ ] Test transaction rollback when any slot in a multi-slot booking is unavailable.
+- [ ] Test slot release on cancellation and provider rejection.
+- [ ] Test refresh-token rotation and revoked-session rejection.
+- [ ] Configure automated backups and verify a restore procedure.
+
+## Frontend and realtime
+
+- [ ] Run the production Next.js build.
+- [ ] Test login, refresh restoration, logout, and protected navigation in a real browser.
+- [ ] Test provider location permission denial, sharing, stopping, reconnecting, and stale-location handling.
+- [ ] Verify Socket.IO rooms only deliver private booking events to the intended customer.
+- [ ] Confirm map tiles and geolocation work over HTTPS.
+
+## Release and observability
+
+- [ ] Wait for the GitHub Actions CI workflow to pass on the release commit.
+- [ ] Deploy to staging before production.
+- [ ] Run API smoke tests and end-to-end booking tests against staging.
+- [ ] Verify health endpoint: `GET /api/v1/health`.
+- [ ] Configure uptime/error monitoring and alerting.
+- [ ] Document rollback steps and confirm a previous deployment can be restored.
+
+## Current automation scope
+
+The GitHub Actions workflow runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. It does not currently provision MongoDB, run database integration tests, deploy the application, or verify live browser/geolocation behavior.
