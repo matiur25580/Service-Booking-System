@@ -70,3 +70,8 @@ Only the booking's customer or provider can access its status endpoint, and each
 ## Reviews
 
 The `reviews` collection stores one customer review per completed booking. Each document references the booking, customer, provider, and service and stores a 1–5 rating plus an optional comment. A unique index on `booking` enforces one review per booking at the database level. Compound indexes on `service + createdAt` and `provider + createdAt` support recent-review listing. Aggregate pipelines calculate average rating and review count; ratings are not trusted from client-side profile fields.
+
+
+## Admin audit trail
+
+The `adminauditlogs` collection records service moderation actions with the admin actor, action name, target service, relevant metadata, and timestamp. Audit entries are append-only through the application API and can be listed by admins in reverse chronological order.
