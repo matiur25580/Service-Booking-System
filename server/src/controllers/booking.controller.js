@@ -1,0 +1,195 @@
+import mongoose from "mongoose";
+import AvailabilitySlot from "../models/AvailabilitySlot.js";
+import Booking from "../models/Booking.js";
+import Service from "../models/Service.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+
+const SLOT_MS = 15 * 60 * 1000;
+const bookingPopulation = [
+  { path: "service", select: "title description durationMinutes priceAmount currency" },
+  { path: "customer", select: "name email" },
+  { path: "provider", select: "name" }
+];
+
+export const createBooking = asyncHandler(async (req, res) => {
+  const { serviceId, startAt } = req.validated.body;
+  const start = new Date(startAt);
+  if (start <= new Date() || start.getTime() % SLOT_MS !== 0) {
+    return res.status(400).json({ success: false, message: "Choose a future start time aligned to a 15-minute boundary." });
+  }
+
+  const session = await mongoose.startSession();
+  let createdBooking;
+
+  try {
+    await session.withTransaction(async () => {
+      const service = await Service.findOne({ _id: serviceId, status: "active" }).session(session);
+      if (!service) {
+        const error = new Error("Active service not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+      if (service.provider.equals(req.user._id)) {
+        const error = new Error("Providers cannot book their own services.");
+        error.statusCode = 403;
+        throw error;
+      }
+      if (service.durationMinutes % 15 !== 0) {
+        const error = new Error("This service duration is not compatible with 15-minute booking slots.");
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const requiredSlots = service.durationMinutes / 15;
+      const slots = await AvailabilitySlot.find({
+        provider: service.provider,
+        service: service._id,
+        status: "available",
+        startAt: { $gte: start, $lt: new Date(start.getTime() + service.durationMinutes * 60 * 1000) }
+      }).sort({ startAt: 1 }).session(session);
+
+      const contiguous = slots.length === requiredSlots && slots.every((slot, index) => (
+        slot.startAt.getTime() === start.getTime() + index * SLOT_MS
+        && slot.endAt.getTime() === slot.startAt.getTime() + SLOT_MS
+      ));
+
+      if (!contiguous) {
+        const error = new Error("The selected time is no longer available. Please choose another slot.");
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const slotIds = slots.map((slot) => slot._id);
+      const reservation = await AvailabilitySlot.updateMany(
+        { _id: { $in: slotIds }, status: "available" },
+        { $set: { status: "booked" } },
+        { session }
+      );
+
+      if (reservation.modifiedCount !== requiredSlots) {
+        const error = new Error("Another customer has reserved this time. Please choose another slot.");
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const [booking] = await Booking.create([{
+        customer: req.user._id,
+        provider: service.provider,
+        service: service._id,
+        slotIds,
+        startAt: start,
+        endAt: new Date(start.getTime() + service.durationMinutes * 60 * 1000),
+        priceAmount: service.priceAmount,
+        currency: service.currency,
+        status: "pending",
+        statusHistory: [{ status: "pending", changedBy: req.user._id, note: "Booking requested." }]
+      }], { session });
+
+      await AvailabilitySlot.updateMany(
+        { _id: { $in: slotIds } },
+        { $set: { booking: booking._id } },
+        { session }
+      );
+      createdBooking = booking;
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  await createdBooking.populate(bookingPopulation);
+  return res.status(201).json({
+    success: true,
+    message: "Booking request created. Waiting for provider confirmation.",
+    data: { booking: createdBooking }
+  });
+});
+
+export const listMyBookings = asyncHandler(async (req, res) => {
+  const { page, limit, status } = req.validated.query;
+  const ownerField = req.user.role === "customer" ? "customer" : "provider";
+  const filter = { [ownerField]: req.user._id };
+  if (status) filter.status = status;
+
+  const [bookings, total] = await Promise.all([
+    Booking.find(filter)
+      .populate(bookingPopulation)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Booking.countDocuments(filter)
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    data: { bookings, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
+  });
+});
+
+export const updateBookingStatus = asyncHandler(async (req, res) => {
+  const { status, note } = req.validated.body;
+  const session = await mongoose.startSession();
+  let updatedBooking;
+
+  try {
+    await session.withTransaction(async () => {
+      const booking = await Booking.findById(req.validated.params.id).session(session);
+      if (!booking) {
+        const error = new Error("Booking not found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      const isCustomer = booking.customer.equals(req.user._id) && req.user.role === "customer";
+      const isProvider = booking.provider.equals(req.user._id) && req.user.role === "provider";
+      if (!isCustomer && !isProvider) {
+        const error = new Error("You do not have access to this booking.");
+        error.statusCode = 403;
+        throw error;
+      }
+
+      const allowed = isCustomer
+        ? booking.status === "pending" || booking.status === "confirmed"
+          ? ["cancelled"]
+          : []
+        : ({
+            pending: ["confirmed", "rejected"],
+            confirmed: ["on_the_way"],
+            on_the_way: ["in_progress"],
+            in_progress: ["completed"]
+          }[booking.status] || []);
+
+      if (!allowed.includes(status)) {
+        const error = new Error(`Transition from ${booking.status} to ${status} is not allowed for this account.`);
+        error.statusCode = 409;
+        throw error;
+      }
+
+      if (status === "cancelled" || status === "rejected") {
+        const released = await AvailabilitySlot.updateMany(
+          { _id: { $in: booking.slotIds }, booking: booking._id, status: "booked" },
+          { $set: { status: "available", booking: null } },
+          { session }
+        );
+        if (released.modifiedCount !== booking.slotIds.length) {
+          const error = new Error("Could not safely release every reserved slot.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+
+      booking.status = status;
+      if (status === "cancelled" || status === "rejected") {
+        booking.cancellationReason = note || (status === "rejected" ? "Rejected by provider." : null);
+      }
+      booking.statusHistory.push({ status, changedBy: req.user._id, note });
+      await booking.save({ session });
+      updatedBooking = booking;
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  await updatedBooking.populate(bookingPopulation);
+  return res.status(200).json({ success: true, message: "Booking status updated.", data: { booking: updatedBooking } });
+});
