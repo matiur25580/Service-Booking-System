@@ -30,16 +30,21 @@ export const createAvailability = asyncHandler(async (req, res) => {
     });
   }
 
+  const session = await mongoose.startSession();
   try {
-    await AvailabilitySlot.insertMany(slots, { ordered: true });
+    await session.withTransaction(async () => {
+      await AvailabilitySlot.insertMany(slots, { ordered: true, session });
+    });
   } catch (error) {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "This availability overlaps an existing slot. No duplicate slot was created."
+        message: "This availability overlaps an existing slot. No new slots were saved."
       });
     }
     throw error;
+  } finally {
+    await session.endSession();
   }
 
   return res.status(201).json({
