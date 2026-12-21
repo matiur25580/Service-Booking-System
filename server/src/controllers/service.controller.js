@@ -9,7 +9,7 @@ const servicePopulation = [
 ];
 
 export const listServices = asyncHandler(async (req, res) => {
-  const { page, limit, sort, q, category, providerId, minPrice, maxPrice } = req.validated.query;
+  const { page, limit, sort, q, category, providerId, currency, minPrice, maxPrice } = req.validated.query;
   const filter = { status: "active" };
 
   if (category) {
@@ -24,6 +24,7 @@ export const listServices = asyncHandler(async (req, res) => {
   }
 
   if (providerId) filter.provider = new mongoose.Types.ObjectId(providerId);
+  if (currency) filter.currency = currency;
   if (minPrice !== undefined || maxPrice !== undefined) {
     filter.priceAmount = {};
     if (minPrice !== undefined) filter.priceAmount.$gte = minPrice;
