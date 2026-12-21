@@ -47,7 +47,7 @@ export default function ServicesPage() {
   function submitSearch(event) {
     event.preventDefault();
     setPage(1);
-    setFilters({ ...draft, q: draft.q.trim(), currency: draft.sort === "newest" ? draft.currency : (draft.currency || "INR") });
+    setFilters({ ...draft, q: draft.q.trim() });
   }
 
   return (
@@ -75,7 +75,7 @@ export default function ServicesPage() {
           </label>
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-slate-600">Sort by</span>
-            <select value={draft.sort} onChange={(event) => setDraft((current) => ({ ...current, sort: event.target.value }))} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
+            <select value={draft.sort} onChange={(event) => setDraft((current) => ({ ...current, sort: event.target.value, currency: event.target.value === "newest" ? current.currency : (current.currency || "INR") }))} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
               <option value="newest">Newest</option>
               <option value="price_asc">Price: low to high</option>
               <option value="price_desc">Price: high to low</option>
