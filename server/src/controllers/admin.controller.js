@@ -1,4 +1,5 @@
 import Booking from "../models/Booking.js";
+import AdminAuditLog from "../models/AdminAuditLog.js";
 import Review from "../models/Review.js";
 import Service from "../models/Service.js";
 import User from "../models/User.js";
@@ -60,5 +61,23 @@ export const listAdminUsers = asyncHandler(async (req, res) => {
   return res.status(200).json({
     success: true,
     data: { users, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
+  });
+});
+
+export const listAdminAuditLogs = asyncHandler(async (req, res) => {
+  const page = Number(req.validated.query.page);
+  const limit = Number(req.validated.query.limit);
+  const [logs, total] = await Promise.all([
+    AdminAuditLog.find()
+      .populate({ path: "actor", select: "name email" })
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    AdminAuditLog.countDocuments()
+  ]);
+  return res.status(200).json({
+    success: true,
+    data: { logs, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
   });
 });
