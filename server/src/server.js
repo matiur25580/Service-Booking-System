@@ -31,15 +31,17 @@ const shutdown = async (signal) => {
 
   if (server) {
     const io = app.get("io");
-    if (io) await new Promise((resolve) => io.close(resolve));
-    server.close(async () => {
-      await mongoose.connection.close();
-      process.exit(0);
-    });
-  } else {
-    await mongoose.connection.close();
-    process.exit(0);
+    if (io) {
+      await new Promise((resolve) => io.close(resolve));
+    } else {
+      await new Promise((resolve, reject) => {
+        server.close((error) => error ? reject(error) : resolve());
+      });
+    }
   }
+
+  await mongoose.connection.close();
+  process.exit(0);
 };
 
 process.on("SIGINT", () => shutdown("SIGINT"));
