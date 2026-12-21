@@ -8,14 +8,15 @@ import {
 } from "../controllers/auth.controller.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { validate } from "../middlewares/validate.js";
+import { requireTrustedOrigin } from "../middlewares/requireTrustedOrigin.js";
 import { registerSchema, loginSchema } from "../validators/auth.validators.js";
 
 const router = Router();
 
 router.post("/register", validate(registerSchema), register);
 router.post("/login", validate(loginSchema), login);
-router.post("/refresh", refresh);
-router.post("/logout", logout);
+router.post("/refresh", requireTrustedOrigin, refresh);
+router.post("/logout", requireTrustedOrigin, logout);
 router.get("/me", authenticate, getCurrentUser);
 
 export default router;
