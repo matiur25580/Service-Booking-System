@@ -137,5 +137,5 @@ Service discovery supports text search, category/provider filters, currency-awar
 
 - Customers can submit one 1–5 star review after a booking is completed. The server verifies booking ownership and completion; a unique booking index prevents duplicate reviews.
 - Public review endpoints provide paginated service/provider feedback and aggregate ratings.
-- Admins can open `/admin` to see platform totals, average rating, and recent bookings.
-- Admin APIs expose a paginated user directory and dashboard statistics. Service moderation remains available through the admin-only service moderation endpoint.
+- Admins can open `/admin` to see platform totals, average rating, recent bookings, pending service moderation, and the moderation audit trail.
+- Admin APIs expose a paginated user directory, dashboard statistics, and moderation audit logs. Service approvals/rejections are recorded with the acting admin and service metadata. Service moderation remains available through the admin-only service moderation endpoint.
