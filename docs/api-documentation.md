@@ -144,3 +144,18 @@ Events are notifications, not durable messages. Clients should reconnect and ref
 - `DELETE /bookings/:id/location` — provider-only; stop sharing and clear the stored location.
 - Location updates are emitted only to the booking customer's authenticated Socket.IO room as `booking:provider_location`; stopping sharing emits `booking:provider_location_cleared`.
 - GPS coordinates are cleared when the booking is completed, cancelled, or rejected. Location sharing requires explicit browser permission and HTTPS in production.
+
+
+## Reviews
+
+- `POST /reviews` — authenticated customer only. Body: `bookingId`, integer `rating` (1–5), and optional `comment` (up to 1,000 characters). The booking must belong to the customer and be completed.
+- A unique database index on `reviews.booking` prevents more than one review per booking, including concurrent duplicate submissions.
+- `GET /reviews?serviceId=...` or `GET /reviews?providerId=...` — public, paginated reviews and aggregate average rating/count for the selected service or provider.
+
+## Admin
+
+All admin endpoints require a valid access token and the admin role.
+
+- `GET /admin/dashboard` — platform totals (users by role, active/pending services, booking lifecycle totals, review count and average rating) plus the latest eight bookings.
+- `GET /admin/users?page=1&limit=20&role=provider` — paginated user directory; password hashes are never selected.
+- Existing `PATCH /services/:id/moderation` remains the admin service approval/rejection endpoint. Admins can approve or reject provider-submitted services with a rejection reason.
