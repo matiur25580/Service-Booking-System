@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../../../components/auth/AuthProvider";
 import ProviderLocationShare from "../../../components/location/ProviderLocationShare";
 import { apiRequest } from "../../../lib/api";
+import BookingReviewForm from "../../../components/reviews/BookingReviewForm";
 
 const ACTIVE_TRACKING = ["on_the_way", "in_progress"];
 
