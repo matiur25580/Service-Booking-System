@@ -2,7 +2,7 @@
 
 A full-stack local services marketplace connecting customers with independent service providers.
 
-> **Current status:** Phases 1–3 and the initial Phase 4 availability/booking API are implemented in the repository. Runtime, transaction, and database integration tests still need to be run locally.
+> **Current status:** Phases 1–7 have implementation commits, including the transactional booking API, Socket.IO notifications, frontend authentication, and opt-in provider live-location tracking. Runtime, map, authorization, transaction, and database integration tests still need to be run locally.
 
 ## Technology
 
@@ -47,6 +47,7 @@ Requirements: Node.js 20+, npm 10+, and MongoDB configured as a replica set for 
     cd Service-Booking-System
     npm install
     cp server/.env.example server/.env
+    cp client/.env.example client/.env.local
 
 Set MONGODB_URI, CLIENT_URL, and a unique JWT_ACCESS_SECRET in server/.env. Then run:
 
@@ -106,6 +107,15 @@ Service discovery supports text search, category/provider filters, currency-awar
 7. Provider live location sharing, customer-only tracking map, and location privacy controls — implementation committed; runtime verification pending
 8. Booking history, reviews, and admin dashboard
 9. Automated integration tests, security hardening, deployment, and documentation
+
+## Live location tracking
+
+- Providers can explicitly start GPS sharing from **My bookings** while a booking is `on_the_way` or `in_progress`.
+- Customers can open **Track provider** from their own active booking to view the latest position on an OpenStreetMap map.
+- The browser requests geolocation permission; production must use HTTPS.
+- Location updates are rate-limited in the browser, delivered to the booking customer over Socket.IO, and considered stale after two minutes.
+- Providers can stop sharing; the last saved coordinates are deleted. Coordinates are also cleared when a booking is completed, cancelled, or rejected.
+- The API verifies booking ownership and role for every location operation. A customer cannot query another customer’s booking location.
 
 ## Frontend authentication
 
