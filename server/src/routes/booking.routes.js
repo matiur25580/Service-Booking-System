@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { updateProviderLocation, getBookingLocation } from "../controllers/booking-location.controller.js";
 import {
   createBooking,
   listMyBookings,
@@ -13,9 +14,9 @@ import {
   bookingCreateSchema,
   bookingListSchema,
   bookingStatusSchema,
-  bookingLocationSchema,
-  bookingIdSchema
+  bookingLocationSchema
 } from "../validators/booking.validators.js";
+import { bookingIdSchema } from "../validators/booking-id.validators.js";
 
 const router = Router();
 
