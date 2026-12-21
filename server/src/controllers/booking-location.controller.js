@@ -1,6 +1,6 @@
 import Booking from "../models/Booking.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { emitProviderLocation } from "../realtime/booking.events.js";
+import { emitProviderLocation, emitProviderLocationCleared } from "../realtime/booking.events.js";
 
 const TRACKABLE_STATUSES = ["on_the_way", "in_progress"];
 const LOCATION_MAX_AGE_MS = 2 * 60 * 1000;
@@ -86,7 +86,7 @@ export const clearProviderLocation = asyncHandler(async (req, res) => {
     { _id: req.validated.params.id, provider: req.user._id, status: { $in: TRACKABLE_STATUSES } },
     { $unset: { providerLocation: 1 } },
     { new: true }
-  );
+  ).populate("customer", "_id");
 
   if (!booking) {
     return res.status(404).json({
@@ -95,6 +95,7 @@ export const clearProviderLocation = asyncHandler(async (req, res) => {
     });
   }
 
+  emitProviderLocationCleared(req.app.get("io"), booking);
   return res.status(200).json({
     success: true,
     message: "Location sharing stopped and the saved location was cleared."
