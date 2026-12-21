@@ -80,3 +80,23 @@ export const getBookingLocation = asyncHandler(async (req, res) => {
     }
   });
 });
+
+export const clearProviderLocation = asyncHandler(async (req, res) => {
+  const booking = await Booking.findOneAndUpdate(
+    { _id: req.validated.params.id, provider: req.user._id, status: { $in: TRACKABLE_STATUSES } },
+    { $unset: { providerLocation: 1 } },
+    { new: true }
+  );
+
+  if (!booking) {
+    return res.status(404).json({
+      success: false,
+      message: "Active tracking booking not found."
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Location sharing stopped and the saved location was cleared."
+  });
+});
