@@ -43,7 +43,7 @@ describe("service catalog validators", () => {
     const result = serviceListSchema.safeParse({
       body: {},
       params: {},
-      query: { page: "2", minPrice: "100", maxPrice: "900", sort: "price_asc" }
+      query: { page: "2", minPrice: "100", maxPrice: "900", currency: "inr", sort: "price_asc" }
     });
 
     expect(result.success).toBe(true);
@@ -51,7 +51,18 @@ describe("service catalog validators", () => {
       expect(result.data.query.page).toBe(2);
       expect(result.data.query.limit).toBe(12);
       expect(result.data.query.minPrice).toBe(100);
+      expect(result.data.query.currency).toBe("INR");
     }
+  });
+
+  it("requires currency when filtering or sorting by price", () => {
+    const result = serviceListSchema.safeParse({
+      body: {},
+      params: {},
+      query: { minPrice: "100", sort: "price_asc" }
+    });
+
+    expect(result.success).toBe(false);
   });
 
   it("rejects an inverted price range", () => {
