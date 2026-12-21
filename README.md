@@ -12,7 +12,7 @@ A full-stack local services marketplace connecting customers with independent se
 - **Real-time:** Socket.IO with JWT-authenticated user rooms and booking events
 - **Authentication:** JWT access tokens held in memory and rotating HttpOnly refresh-token cookies
 - **Authorization:** Role-based access control (RBAC)
-- **Maps:** Leaflet and OpenStreetMap (planned)
+- **Maps:** Leaflet and OpenStreetMap
 - **Testing:** Jest
 - **API tooling:** Postman
 - **Deployment target:** Render
@@ -67,7 +67,7 @@ Base URL: /api/v1
 | Categories | GET/POST /categories, PATCH/DELETE /categories/:id |
 | Services | GET /services, GET /services/:id, GET /services/mine, POST/PATCH/DELETE /services |
 | Availability | GET/POST /availability, GET /availability/mine, DELETE /availability/:id |
-| Bookings | POST /bookings, GET /bookings/mine, PATCH /bookings/:id/status |
+| Bookings | POST /bookings, GET /bookings/mine, PATCH /bookings/:id/status, PUT/GET/DELETE /bookings/:id/location |
 
 Service discovery supports text search, category/provider filters, currency-aware price filters, sorting, and pagination. New service listings require admin approval.
 
@@ -92,7 +92,8 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Never rely on client-side availability checks to prevent double booking.
 - Socket.IO authenticates the access token during the handshake and joins only a server-derived private user room.
 - Booking events are emitted only after the MongoDB transaction commits; MongoDB remains the source of truth.
-- Run integration, socket authorization, and concurrency tests before production deployment.
+- Provider GPS sharing is opt-in, scoped to an owned active booking, visible only to that booking customer, and cleared when sharing stops or the booking ends.
+- Run integration, socket authorization, location privacy, and concurrency tests before production deployment.
 
 ## Development roadmap
 
@@ -102,7 +103,7 @@ Service discovery supports text search, category/provider filters, currency-awar
 4. Provider availability and transactional booking engine — initial API implementation committed; transaction/concurrency tests pending
 5. Socket.IO server authentication, private user rooms, and booking-created/status-updated events — implementation committed; runtime verification pending
 6. Frontend authentication UI, refresh-cookie restoration, protected account page, and Socket.IO session integration — implementation committed; runtime verification pending
-7. Provider live location and customer map view
+7. Provider live location sharing, customer-only tracking map, and location privacy controls — implementation committed; runtime verification pending
 8. Booking history, reviews, and admin dashboard
 9. Automated integration tests, security hardening, deployment, and documentation
 
