@@ -2,7 +2,7 @@
 
 A full-stack local services marketplace connecting customers with independent service providers.
 
-> **Current status:** Phases 1–9 have implementation commits, including transactional bookings, real-time tracking, reviews, admin moderation, automated Jest coverage, authentication rate limits, and a GitHub Actions CI workflow. CI execution and live database/browser integration checks must still be verified.
+> **Current status:** Phases 1–10 have implementation commits. Phase 10 adds replica-set-backed API integration coverage for authentication, service moderation, booking concurrency, booking lifecycle, reviews, and admin audit data. GitHub Actions and live runtime results must still be checked independently.
 
 ## Technology
 
@@ -13,7 +13,7 @@ A full-stack local services marketplace connecting customers with independent se
 - **Authentication:** JWT access tokens held in memory and rotating HttpOnly refresh-token cookies
 - **Authorization:** Role-based access control (RBAC)
 - **Maps:** Leaflet and OpenStreetMap
-- **Testing:** Jest
+- **Testing:** Jest, Supertest, mongodb-memory-server replica set
 - **API tooling:** Postman
 - **Deployment target:** Render
 
@@ -25,34 +25,45 @@ A full-stack local services marketplace connecting customers with independent se
 
 ## Repository structure
 
+```text
 .
 ├── client/                 # Next.js frontend
 ├── server/
-│   └── src/
-│       ├── config/
-│       ├── controllers/
-│       ├── middlewares/
-│       ├── models/
-│       ├── routes/
-│       ├── utils/
-│       └── validators/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middlewares/
+│   │   ├── models/
+│   │   ├── routes/
+│   │   ├── utils/
+│   │   └── validators/
+│   └── tests/               # Jest unit and API integration tests
 ├── docs/
-└── package.json            # npm workspaces
+└── package.json             # npm workspaces
+```
 
 ## Local setup
 
 Requirements: Node.js 20+, npm 10+, and MongoDB configured as a replica set for transaction support.
 
-    git clone https://github.com/matiur25580/Service-Booking-System.git
-    cd Service-Booking-System
-    npm install
-    cp server/.env.example server/.env
-    cp client/.env.example client/.env.local
+```bash
+git clone https://github.com/matiur25580/Service-Booking-System.git
+cd Service-Booking-System
+npm install
+cp server/.env.example server/.env
+cp client/.env.example client/.env.local
+```
 
-Set MONGODB_URI, CLIENT_URL, and a unique JWT_ACCESS_SECRET in server/.env. Then run:
+Set `MONGODB_URI`, `CLIENT_URL`, and a unique `JWT_ACCESS_SECRET` in `server/.env`. Then run:
 
-    npm run dev
-    npm test\n    npm run test:ci
+```bash
+npm run dev
+npm test
+npm run test:ci
+npm run build --workspace=client
+```
+
+The integration suite starts its own single-node MongoDB replica set through mongodb-memory-server; a separate local MongoDB instance is not required to run Jest integration tests.
 
 Frontend: http://localhost:3000  
 API: http://localhost:5000  
@@ -60,15 +71,17 @@ Health: http://localhost:5000/api/v1/health
 
 ## API overview
 
-Base URL: /api/v1
+Base URL: `/api/v1`
 
 | Feature | Main endpoints |
 | --- | --- |
-| Authentication | /auth/register, /auth/login, /auth/refresh, /auth/logout, /auth/me |
-| Categories | GET/POST /categories, PATCH/DELETE /categories/:id |
-| Services | GET /services, GET /services/:id, GET /services/mine, POST/PATCH/DELETE /services |
-| Availability | GET/POST /availability, GET /availability/mine, DELETE /availability/:id |
-| Bookings | POST /bookings, GET /bookings/mine, PATCH /bookings/:id/status, PUT/GET/DELETE /bookings/:id/location |\n| Reviews | POST /reviews, GET /reviews?serviceId=... or ?providerId=... |\n| Admin | GET /admin/dashboard, GET /admin/users; PATCH /services/:id/moderation |
+| Authentication | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` |
+| Categories | `GET/POST /categories`, `PATCH/DELETE /categories/:id` |
+| Services | `GET /services`, `GET /services/:id`, `GET /services/mine`, `POST/PATCH/DELETE /services` |
+| Availability | `GET/POST /availability`, `GET /availability/mine`, `DELETE /availability/:id` |
+| Bookings | `POST /bookings`, `GET /bookings/mine`, `PATCH /bookings/:id/status`, location endpoints |
+| Reviews | `POST /reviews`, `GET /reviews?serviceId=...` or `?providerId=...` |
+| Admin | `GET /admin/dashboard`, `GET /admin/users`, `GET /admin/audit-logs` |
 
 Service discovery supports text search, category/provider filters, currency-aware price filters, sorting, and pagination. New service listings require admin approval.
 
@@ -94,19 +107,37 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Socket.IO authenticates the access token during the handshake and joins only a server-derived private user room.
 - Booking events are emitted only after the MongoDB transaction commits; MongoDB remains the source of truth.
 - Provider GPS sharing is opt-in, scoped to an owned active booking, visible only to that booking customer, and cleared when sharing stops or the booking ends.
-- Login, registration, and refresh endpoints have per-process rate limits; use a shared rate-limit store before horizontally scaling the API.\n- Run integration, socket authorization, location privacy, and concurrency tests before production deployment.
+- Login, registration, and refresh endpoints have per-process rate limits; use a shared rate-limit store before horizontally scaling the API.
+
+## Testing and CI
+
+- Unit tests cover validators and role authorization.
+- The API integration suite uses Supertest and an ephemeral MongoDB replica set.
+- The critical integration journey covers customer/provider registration, refresh-token rotation and replay rejection, admin-only service approval, audit-log creation, simultaneous booking attempts, provider booking transitions, and duplicate-review prevention.
+- GitHub Actions runs the Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`.
+- The integration suite does not yet verify Socket.IO private-room delivery, provider-location privacy, real-browser flows, or a deployed staging environment.
+
+Run:
+
+```bash
+npm run test:ci
+npm run build --workspace=client
+```
 
 ## Development roadmap
 
-1. Project foundation and architecture — implementation committed; runtime checks pending
-2. Authentication, refresh tokens, and RBAC — implementation committed; runtime checks pending
-3. Service catalog, categories, search, filters, and moderation — implementation committed; runtime checks pending
-4. Provider availability and transactional booking engine — initial API implementation committed; transaction/concurrency tests pending
-5. Socket.IO server authentication, private user rooms, and booking-created/status-updated events — implementation committed; runtime verification pending
-6. Frontend authentication UI, refresh-cookie restoration, protected account page, and Socket.IO session integration — implementation committed; runtime verification pending
-7. Provider live location sharing, customer-only tracking map, and location privacy controls — implementation committed; runtime verification pending
-8. Booking history, reviews, and admin dashboard
-9. Automated validation tests, auth rate limiting, CI workflow, and production readiness checklist — implementation committed; CI execution and staging verification pending
+1. Project foundation and architecture
+2. Authentication, refresh tokens, and RBAC
+3. Service catalog, categories, search, filters, and moderation
+4. Provider availability and transactional booking engine
+5. Socket.IO authentication, private user rooms, and booking events
+6. Frontend authentication and account session
+7. Provider live location sharing and customer tracking map
+8. Reviews, admin dashboard, and moderation audit
+9. Validation tests, authentication rate limits, CI workflow, and production readiness
+10. Replica-set-backed API integration tests for critical business journeys
+
+Implementation is committed for these phases. Runtime verification remains dependent on a successful local or GitHub Actions test/build run and staging checks.
 
 ## Live location tracking
 
@@ -115,7 +146,7 @@ Service discovery supports text search, category/provider filters, currency-awar
 - The browser requests geolocation permission; production must use HTTPS.
 - Location updates are rate-limited in the browser, delivered to the booking customer over Socket.IO, and considered stale after two minutes.
 - Providers can stop sharing; the last saved coordinates are deleted. Coordinates are also cleared when a booking is completed, cancelled, or rejected.
-- The API verifies booking ownership and role for every location operation. A customer cannot query another customer’s booking location.
+- The API verifies booking ownership and role for every location operation.
 
 ## Frontend authentication
 
@@ -128,15 +159,8 @@ Service discovery supports text search, category/provider filters, currency-awar
 
 ## Documentation
 
-- Architecture: docs/architecture.md
-- Database design: docs/database-design.md
-- API documentation: docs/api-documentation.md
-
-
-## Reviews and administration
-
-- Customers can submit one 1–5 star review after a booking is completed. The server verifies booking ownership and completion; a unique booking index prevents duplicate reviews.
-- Public review endpoints provide paginated service/provider feedback and aggregate ratings.
-- Admins can open `/admin` to see platform totals, average rating, recent bookings, pending service moderation, and the moderation audit trail.
-- Admin APIs expose a paginated user directory, dashboard statistics, and moderation audit logs. Service approvals/rejections are recorded with the acting admin and service metadata. Service moderation remains available through the admin-only service moderation endpoint.
-\n\n## Continuous integration and production readiness\n\n- GitHub Actions runs the backend Jest suite with coverage and builds the Next.js client on pushes and pull requests targeting `main`.\n- Run `npm run test:ci` locally to execute Jest in CI mode with coverage.\n- Authentication endpoints have dedicated login, registration, and refresh rate limits. The default in-memory store is not shared between API instances.\n- Review [docs/production-readiness.md](docs/production-readiness.md) before staging or production deployment.\n- CI currently does not provision MongoDB or run transaction, Socket.IO, or browser end-to-end tests.\n
+- Architecture: [docs/architecture.md](docs/architecture.md)
+- Database design: [docs/database-design.md](docs/database-design.md)
+- API documentation: [docs/api-documentation.md](docs/api-documentation.md)
+- Production readiness: [docs/production-readiness.md](docs/production-readiness.md)
+- Testing strategy: [docs/testing-strategy.md](docs/testing-strategy.md)
