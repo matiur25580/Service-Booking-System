@@ -2,7 +2,7 @@
 
 A full-stack local services marketplace connecting customers with independent service providers.
 
-> **Current status:** Phases 1–8 have implementation commits, including transactional bookings, real-time tracking, completed-booking reviews, and an admin platform dashboard. Runtime, build, authorization, transaction, and database integration tests still need to be run locally.
+> **Current status:** Phases 1–9 have implementation commits, including transactional bookings, real-time tracking, reviews, admin moderation, automated Jest coverage, authentication rate limits, and a GitHub Actions CI workflow. CI execution and live database/browser integration checks must still be verified.
 
 ## Technology
 
@@ -52,7 +52,7 @@ Requirements: Node.js 20+, npm 10+, and MongoDB configured as a replica set for 
 Set MONGODB_URI, CLIENT_URL, and a unique JWT_ACCESS_SECRET in server/.env. Then run:
 
     npm run dev
-    npm test
+    npm test\n    npm run test:ci
 
 Frontend: http://localhost:3000  
 API: http://localhost:5000  
@@ -94,7 +94,7 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Socket.IO authenticates the access token during the handshake and joins only a server-derived private user room.
 - Booking events are emitted only after the MongoDB transaction commits; MongoDB remains the source of truth.
 - Provider GPS sharing is opt-in, scoped to an owned active booking, visible only to that booking customer, and cleared when sharing stops or the booking ends.
-- Run integration, socket authorization, location privacy, and concurrency tests before production deployment.
+- Login, registration, and refresh endpoints have per-process rate limits; use a shared rate-limit store before horizontally scaling the API.\n- Run integration, socket authorization, location privacy, and concurrency tests before production deployment.
 
 ## Development roadmap
 
@@ -106,7 +106,7 @@ Service discovery supports text search, category/provider filters, currency-awar
 6. Frontend authentication UI, refresh-cookie restoration, protected account page, and Socket.IO session integration — implementation committed; runtime verification pending
 7. Provider live location sharing, customer-only tracking map, and location privacy controls — implementation committed; runtime verification pending
 8. Booking history, reviews, and admin dashboard
-9. Automated integration tests, security hardening, deployment, and documentation
+9. Automated validation tests, auth rate limiting, CI workflow, and production readiness checklist — implementation committed; CI execution and staging verification pending
 
 ## Live location tracking
 
@@ -139,3 +139,4 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Public review endpoints provide paginated service/provider feedback and aggregate ratings.
 - Admins can open `/admin` to see platform totals, average rating, recent bookings, pending service moderation, and the moderation audit trail.
 - Admin APIs expose a paginated user directory, dashboard statistics, and moderation audit logs. Service approvals/rejections are recorded with the acting admin and service metadata. Service moderation remains available through the admin-only service moderation endpoint.
+\n\n## Continuous integration and production readiness\n\n- GitHub Actions runs the backend Jest suite with coverage and builds the Next.js client on pushes and pull requests targeting `main`.\n- Run `npm run test:ci` locally to execute Jest in CI mode with coverage.\n- Authentication endpoints have dedicated login, registration, and refresh rate limits. The default in-memory store is not shared between API instances.\n- Review [docs/production-readiness.md](docs/production-readiness.md) before staging or production deployment.\n- CI currently does not provision MongoDB or run transaction, Socket.IO, or browser end-to-end tests.\n
