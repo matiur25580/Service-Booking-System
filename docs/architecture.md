@@ -5,14 +5,14 @@
 The application is organized as an npm-workspaces monorepo:
 
 - `client/`: Next.js App Router frontend.
-- `server/`: Express API, MongoDB access, and future Socket.IO server.
+- `server/`: Express API, MongoDB access, and Socket.IO real-time gateway.
 - `docs/`: architecture, data model, and API decisions.
 
 ## Runtime boundaries
 
 The browser communicates with the Express API over versioned HTTP endpoints under `/api/v1`. Authentication and authorization will be enforced by the API, not only by frontend route guards.
 
-Socket.IO will be introduced on the backend in the real-time phase. Booking and payment state must remain persisted in MongoDB; socket events are notifications of server-side state changes, not the source of truth.
+Socket.IO runs on the same HTTP server as Express. It authenticates each connection with the short-lived access JWT, checks the current active user and role, and joins the connection to a private server-derived user room. Booking events are emitted only after MongoDB transactions commit. Booking state remains persisted in MongoDB; socket events are notifications, not the source of truth. Clients reconcile missed events through the booking REST endpoints.
 
 ## Core roles
 
