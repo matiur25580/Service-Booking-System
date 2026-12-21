@@ -135,3 +135,12 @@ Server-to-client events:
 Each event contains an `event` discriminator and a sanitized `booking` summary (IDs, status, times, price/currency, service title, and party names). The status event also contains `changedBy`. Passwords, access tokens, refresh tokens, and email addresses are never included.
 
 Events are notifications, not durable messages. Clients should reconnect and refetch `GET /bookings/mine` to reconcile missed events. Socket connections must be re-authenticated with a fresh access token after expiry.
+
+
+## Provider live location
+
+- `PUT /bookings/:id/location` — provider-only; share latitude, longitude, and optional accuracy for an owned booking in `on_the_way` or `in_progress` status.
+- `GET /bookings/:id/location` — customer-only; retrieve the latest fresh location for their own active booking. Locations older than two minutes are not returned.
+- `DELETE /bookings/:id/location` — provider-only; stop sharing and clear the stored location.
+- Location updates are emitted only to the booking customer's authenticated Socket.IO room as `booking:provider_location`; stopping sharing emits `booking:provider_location_cleared`.
+- GPS coordinates are cleared when the booking is completed, cancelled, or rejected. Location sharing requires explicit browser permission and HTTPS in production.
