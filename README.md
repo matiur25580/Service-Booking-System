@@ -2,7 +2,7 @@
 
 A full-stack local services marketplace connecting customers with independent service providers.
 
-> **Current status:** Phases 1–7 have implementation commits, including the transactional booking API, Socket.IO notifications, frontend authentication, and opt-in provider live-location tracking. Runtime, map, authorization, transaction, and database integration tests still need to be run locally.
+> **Current status:** Phases 1–8 have implementation commits, including transactional bookings, real-time tracking, completed-booking reviews, and an admin platform dashboard. Runtime, build, authorization, transaction, and database integration tests still need to be run locally.
 
 ## Technology
 
@@ -68,7 +68,7 @@ Base URL: /api/v1
 | Categories | GET/POST /categories, PATCH/DELETE /categories/:id |
 | Services | GET /services, GET /services/:id, GET /services/mine, POST/PATCH/DELETE /services |
 | Availability | GET/POST /availability, GET /availability/mine, DELETE /availability/:id |
-| Bookings | POST /bookings, GET /bookings/mine, PATCH /bookings/:id/status, PUT/GET/DELETE /bookings/:id/location |
+| Bookings | POST /bookings, GET /bookings/mine, PATCH /bookings/:id/status, PUT/GET/DELETE /bookings/:id/location |\n| Reviews | POST /reviews, GET /reviews?serviceId=... or ?providerId=... |\n| Admin | GET /admin/dashboard, GET /admin/users; PATCH /services/:id/moderation |
 
 Service discovery supports text search, category/provider filters, currency-aware price filters, sorting, and pagination. New service listings require admin approval.
 
@@ -131,3 +131,11 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Architecture: docs/architecture.md
 - Database design: docs/database-design.md
 - API documentation: docs/api-documentation.md
+
+
+## Reviews and administration
+
+- Customers can submit one 1–5 star review after a booking is completed. The server verifies booking ownership and completion; a unique booking index prevents duplicate reviews.
+- Public review endpoints provide paginated service/provider feedback and aggregate ratings.
+- Admins can open `/admin` to see platform totals, average rating, and recent bookings.
+- Admin APIs expose a paginated user directory and dashboard statistics. Service moderation remains available through the admin-only service moderation endpoint.
