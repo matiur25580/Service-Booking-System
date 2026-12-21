@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import MarketplaceNav from "../../components/marketplace/MarketplaceNav";
 import { apiRequest } from "../../lib/api";
 
-const initialFilters = { q: "", category: "", sort: "newest" };
+const initialFilters = { q: "", category: "", sort: "newest", currency: "" };
 
 export default function ServicesPage() {
   const [filters, setFilters] = useState(initialFilters);
@@ -30,6 +30,7 @@ export default function ServicesPage() {
     const query = new URLSearchParams({ page: String(page), limit: "12", sort: filters.sort });
     if (filters.q) query.set("q", filters.q);
     if (filters.category) query.set("category", filters.category);
+    if (filters.currency) query.set("currency", filters.currency);
     setLoading(true);
     setError("");
     apiRequest(`/services?${query.toString()}`)
@@ -46,7 +47,7 @@ export default function ServicesPage() {
   function submitSearch(event) {
     event.preventDefault();
     setPage(1);
-    setFilters({ ...draft, q: draft.q.trim() });
+    setFilters({ ...draft, q: draft.q.trim(), currency: draft.sort === "newest" ? draft.currency : (draft.currency || "INR") });
   }
 
   return (
@@ -60,7 +61,7 @@ export default function ServicesPage() {
         </div>
       </section>
       <section className="mx-auto max-w-6xl px-5 py-10">
-        <form onSubmit={submitSearch} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_220px_180px_auto]">
+        <form onSubmit={submitSearch} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_180px_150px_120px_auto]">
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-slate-600">Search services</span>
             <input value={draft.q} onChange={(event) => setDraft((current) => ({ ...current, q: event.target.value }))} placeholder="e.g. plumbing, home cleaning" maxLength={100} className="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-indigo-500" />
@@ -78,6 +79,12 @@ export default function ServicesPage() {
               <option value="newest">Newest</option>
               <option value="price_asc">Price: low to high</option>
               <option value="price_desc">Price: high to low</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold text-slate-600">Currency</span>
+            <select value={draft.currency} onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value }))} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm">
+              <option value="">Any</option><option value="INR">INR</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="EUR">EUR</option>
             </select>
           </label>
           <button type="submit" className="self-end rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700">Search</button>
