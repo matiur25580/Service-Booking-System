@@ -1,0 +1,87 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { apiRequest } from "../../lib/api";
+import { setRealtimeAccessToken } from "../../lib/realtime-session";
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [accessToken, setAccessToken] = useState(null);
+  const [status, setStatus] = useState("loading");
+
+  const applySession = useCallback((session) => {
+    setUser(session.user);
+    setAccessToken(session.accessToken);
+    setRealtimeAccessToken(session.accessToken);
+    setStatus("authenticated");
+  }, []);
+
+  const clearSession = useCallback(() => {
+    setUser(null);
+    setAccessToken(null);
+    setRealtimeAccessToken(null);
+    setStatus("unauthenticated");
+  }, []);
+
+  const refreshSession = useCallback(async () => {
+    try {
+      const result = await apiRequest("/auth/refresh", { method: "POST" });
+      applySession(result.data);
+      return result.data;
+    } catch (error) {
+      clearSession();
+      return null;
+    }
+  }, [applySession, clearSession]);
+
+  useEffect(() => {
+    refreshSession();
+  }, [refreshSession]);
+
+  const login = useCallback(async (credentials) => {
+    const result = await apiRequest("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(credentials)
+    });
+    applySession(result.data);
+    return result.data.user;
+  }, [applySession]);
+
+  const register = useCallback(async (details) => {
+    const result = await apiRequest("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(details)
+    });
+    applySession(result.data);
+    return result.data.user;
+  }, [applySession]);
+
+  const logout = useCallback(async () => {
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+    } finally {
+      clearSession();
+    }
+  }, [clearSession]);
+
+  const value = useMemo(() => ({
+    user,
+    accessToken,
+    status,
+    isAuthenticated: status === "authenticated",
+    login,
+    register,
+    logout,
+    refreshSession
+  }), [user, accessToken, status, login, register, logout, refreshSession]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used within AuthProvider.");
+  return context;
+}
