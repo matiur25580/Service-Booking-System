@@ -7,6 +7,12 @@ const LOCATION_MAX_AGE_MS = 2 * 60 * 1000;
 
 export const updateProviderLocation = asyncHandler(async (req, res) => {
   const { latitude, longitude, accuracy } = req.validated.body;
+  const location = {
+    latitude,
+    longitude,
+    ...(accuracy !== undefined ? { accuracy } : {}),
+    updatedAt: new Date()
+  };
   const booking = await Booking.findOneAndUpdate(
     {
       _id: req.validated.params.id,
@@ -23,13 +29,6 @@ export const updateProviderLocation = asyncHandler(async (req, res) => {
       message: "Active tracking booking not found or tracking is not available yet."
     });
   }
-
-  const location = {
-    latitude,
-    longitude,
-    ...(accuracy !== undefined ? { accuracy } : {}),
-    updatedAt: new Date()
-  };
 
   const publicLocation = {
     latitude: location.latitude,
