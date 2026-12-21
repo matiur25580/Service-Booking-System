@@ -4,7 +4,8 @@ import {
   availabilityListSchema,
   bookingCreateSchema,
   bookingStatusSchema,
-  bookingListSchema
+  bookingListSchema,
+  bookingLocationSchema
 } from "../src/validators/booking.validators.js";
 
 const futureQuarter = () => {
@@ -70,6 +71,24 @@ describe("availability and booking validators", () => {
   it("rejects unsupported booking status transitions at the request boundary", () => {
     const result = bookingStatusSchema.safeParse({
       body: { status: "pending" },
+      params: { id: "507f1f77bcf86cd799439011" },
+      query: {}
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts valid GPS coordinates and optional accuracy", () => {
+    const result = bookingLocationSchema.safeParse({
+      body: { latitude: 27.5, longitude: 88.4, accuracy: 12 },
+      params: { id: "507f1f77bcf86cd799439011" },
+      query: {}
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects GPS coordinates outside geographic bounds", () => {
+    const result = bookingLocationSchema.safeParse({
+      body: { latitude: 91, longitude: 181 },
       params: { id: "507f1f77bcf86cd799439011" },
       query: {}
     });
