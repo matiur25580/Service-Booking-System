@@ -12,6 +12,11 @@ export const initializeSocketServer = (httpServer) => {
       methods: ["GET", "POST"],
       credentials: true
     },
+    // CORS protects browser polling; allowRequest also checks WebSocket handshakes.
+    allowRequest: (request, callback) => {
+      const origin = request.headers.origin;
+      callback(null, !origin || origin === allowedOrigin);
+    },
     transports: ["websocket", "polling"],
     pingInterval: 25000,
     pingTimeout: 20000
@@ -34,6 +39,7 @@ export const initializeSocketServer = (httpServer) => {
         id: user._id.toString(),
         role: user.role
       };
+      socket.data.accessTokenExpiresAt = payload.exp ? payload.exp * 1000 : null;
       return next();
     } catch {
       return next(new Error("Invalid or expired access token."));
@@ -43,6 +49,17 @@ export const initializeSocketServer = (httpServer) => {
   io.on("connection", (socket) => {
     // Clients cannot choose arbitrary rooms; the room is derived from the verified JWT user.
     socket.join(userRoom(socket.data.user.id));
+
+    // A connected socket must not outlive the access token used to authenticate it.
+    if (socket.data.accessTokenExpiresAt) {
+      const expiryDelay = Math.max(0, socket.data.accessTokenExpiresAt - Date.now());
+      socket.data.authExpiryTimer = setTimeout(() => socket.disconnect(true), expiryDelay);
+      socket.data.authExpiryTimer.unref?.();
+    }
+
+    socket.on("disconnect", () => {
+      if (socket.data.authExpiryTimer) clearTimeout(socket.data.authExpiryTimer);
+    });
   });
 
   return io;
