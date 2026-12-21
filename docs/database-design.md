@@ -65,3 +65,8 @@ Cancellation and provider rejection release all reserved units in the same trans
 - completed, cancelled, and rejected are terminal states.
 
 Only the booking's customer or provider can access its status endpoint, and each role has a restricted transition set. Cancellation/rejection records a reason when supplied and releases reserved availability units transactionally.
+
+
+## Reviews
+
+The `reviews` collection stores one customer review per completed booking. Each document references the booking, customer, provider, and service and stores a 1–5 rating plus an optional comment. A unique index on `booking` enforces one review per booking at the database level. Compound indexes on `service + createdAt` and `provider + createdAt` support recent-review listing. Aggregate pipelines calculate average rating and review count; ratings are not trusted from client-side profile fields.
