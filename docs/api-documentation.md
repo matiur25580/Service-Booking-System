@@ -1,165 +1,109 @@
 # API Documentation
 
-Base URL: `http://localhost:5000/api/v1`
+Base URL: http://localhost:5000/api/v1
 
 All endpoints return JSON. Authentication uses short-lived bearer access tokens; refresh tokens are HttpOnly cookies.
 
 ## Health
 
 ### GET /health
-
 Returns API availability, process uptime, timestamp, and MongoDB connection state.
 
 ## Authentication
 
 ### POST /auth/register
-
-Creates a customer or provider account. Public registration cannot assign the admin role.
-
-Request:
-
-```json
-{
-  "name": "Alex Morgan",
-  "email": "alex@example.com",
-  "password": "a-strong-password",
-  "role": "customer"
-}
-```
-
-Role is optional and defaults to `customer`. Password must contain at least 8 characters.
+Creates a customer or provider account. Public registration cannot assign the admin role. Role defaults to customer.
 
 ### POST /auth/login
-
-Request:
-
-```json
-{
-  "email": "alex@example.com",
-  "password": "a-strong-password"
-}
-```
-
 Returns an access token in JSON and sets a refresh token in an HttpOnly cookie.
 
 ### POST /auth/refresh
-
 Send the refresh cookie with the request. The server revokes the used refresh session and issues a replacement refresh cookie and access token. Clients should serialize refresh attempts to avoid concurrent use of the same token.
 
 ### POST /auth/logout
-
 Revokes the refresh session associated with the cookie and clears the cookie.
 
 ### GET /auth/me
-
-Requires `Authorization: Bearer <access-token>` and returns the authenticated user's public profile.
+Requires Authorization: Bearer <access-token> and returns the authenticated user's public profile.
 
 ## Categories
 
-### GET /categories
-
-Public. Returns active categories ordered by name.
-
-### POST /categories
-
-Admin only.
-
-```json
-{ "name": "Home Plumbing", "description": "Repairs and installations." }
-```
-
-The category slug is generated from its name.
-
-### PATCH /categories/:id
-
-Admin only. Accepts one or both of `name` and `description`. Changing the name regenerates the slug.
-
-### DELETE /categories/:id
-
-Admin only. Soft-deactivates a category. The request returns HTTP 409 while active or pending-review services still depend on it.
+- GET /categories — public; returns active categories.
+- POST /categories — admin; creates a category.
+- PATCH /categories/:id — admin; updates name/description and regenerates slug when name changes.
+- DELETE /categories/:id — admin; soft-deactivates only when no active or pending-review services depend on it.
 
 ## Services
 
-### GET /services
+- GET /services — public; returns active services with text search, category/provider filters, currency-aware price filters, sorting, and pagination.
+- GET /services/:id — public; returns an active service.
+- GET /services/mine — provider; lists own services.
+- POST /services — provider; creates a listing in pending_review.
+- PATCH /services/:id — owning provider; updates and resubmits for review.
+- DELETE /services/:id — owning provider; soft-deactivates.
+- PATCH /services/:id/moderation — admin; approves or rejects. Rejection requires a reason.
 
-Public. Only approved (`active`) services are returned.
+Service fields include title, description, categoryId, priceAmount, durationMinutes, and optional currency/images. Duration must be a multiple of 15 minutes.
 
-Query parameters:
+## Availability
 
-| Parameter | Meaning |
-| --- | --- |
-| q | Text search across title and description |
-| category | Category slug |
-| providerId | Filter by provider ObjectId |
-| minPrice / maxPrice | Inclusive price range |
-| currency | Three-letter currency code; required for price filters and price sorting |
-| page | 1-based page number; defaults to 1 |
-| limit | Results per page; defaults to 12 and is capped at 50 |
-| sort | `newest`, `price_asc`, or `price_desc` |
+Availability is represented by 15-minute inventory units. A provider creates a window for one of their active services; the API expands it into discrete slots. Window boundaries must align to 15 minutes and a window cannot exceed seven days.
 
-Example: `GET /services?q=pipe%20repair&category=home-plumbing&minPrice=300&maxPrice=1500&currency=INR&page=1&limit=12`
+### POST /availability
+Provider only. Request body fields: serviceId, startAt, endAt. A duplicate/overlapping provider window returns HTTP 409. Creation is transactional, so a conflict does not leave partial slot documents.
 
-The response includes `data.services` and `data.pagination` (`page`, `limit`, `total`, `totalPages`). Price sorting/filtering requires a currency to avoid comparing unlike currencies.
+### GET /availability
+Public. Requires serviceId, from, and to query parameters. Returns available 15-minute units for an active service.
 
-### GET /services/:id
+Example:
+GET /availability?serviceId=507f1f77bcf86cd799439011&from=2027-01-05T00:00:00.000Z&to=2027-01-06T00:00:00.000Z
 
-Public. Returns details only when the service is active.
+### GET /availability/mine
+Provider only. Lists the provider's future availability units (up to 500).
 
-### GET /services/mine
+### DELETE /availability/:id
+Provider only. Removes an owned, future, available slot. Booked slots cannot be removed.
 
-Provider only. Returns the authenticated provider's own listings, including pending-review and rejected listings.
+## Bookings
 
-### POST /services
+### POST /bookings
+Customer only. Request body fields: serviceId and startAt. The service duration determines how many consecutive 15-minute units are required. The API reserves all units and creates the booking in one MongoDB transaction. A competing request receives HTTP 409 if the selected inventory is no longer available. The booking begins in pending.
 
-Provider only. Creates a listing with `title`, `description`, `categoryId`, `priceAmount`, `durationMinutes`, and optional `currency` and `images`. New listings enter `pending_review` and are not public until approved.
+### GET /bookings/mine
+Customer/provider only. Returns the authenticated user's bookings with pagination and optional status filter.
 
-### PATCH /services/:id
+### PATCH /bookings/:id/status
+Only the booking's customer or provider may update it.
 
-Owning provider only. Updates supplied fields. The database query scopes the record by both service ID and authenticated provider ID. Every provider edit returns the listing to `pending_review` and clears any prior rejection reason.
+| Current status | Actor | Allowed next status |
+| --- | --- | --- |
+| pending | Provider | confirmed, rejected |
+| pending | Customer | cancelled |
+| confirmed | Provider | on_the_way |
+| confirmed | Customer | cancelled |
+| on_the_way | Provider | in_progress |
+| in_progress | Provider | completed |
 
-### DELETE /services/:id
-
-Owning provider only. Soft-deactivates the listing; the record is retained for history.
-
-### PATCH /services/:id/moderation
-
-Admin only.
-
-Approve:
-
-```json
-{ "status": "active" }
-```
-
-Reject:
-
-```json
-{ "status": "rejected", "rejectionReason": "Please provide clearer service details." }
-```
-
-A rejection reason is mandatory. An inactive category cannot be used to publish a service.
+Cancellation and rejection release reserved availability units in the same transaction as the status update. Completed, cancelled, and rejected bookings are terminal.
 
 ## Cookie and browser integration
 
-- Cookie name: `refreshToken`
-- HttpOnly: enabled
+- Cookie name: refreshToken; HttpOnly enabled.
 - SameSite: Strict in development; None + Secure in production for separately hosted frontend/API.
-- Cookie path: `/api/v1/auth`
-- Refresh session lifetime: 7 days
-- Browser requests must use `credentials: "include"` (or Axios `withCredentials: true`).
-- CORS allows the exact frontend origin configured by `CLIENT_URL`.
+- Cookie path: /api/v1/auth; refresh session lifetime: 7 days.
+- Browser requests use credentials: include (or Axios withCredentials: true).
+- CORS allows the exact frontend origin configured by CLIENT_URL.
 - Refresh and logout require the trusted frontend Origin.
 
 ## Roles and security
 
-- Roles: `customer`, `provider`, `admin`.
+- Roles: customer, provider, admin.
 - Admin accounts must be provisioned through a trusted administrative process.
-- Passwords are hashed with bcryptjs.
-- Refresh tokens are random opaque values; only SHA-256 hashes are stored.
-- Protected routes use `authenticate`; role-restricted routes additionally use `authorize(...roles)`.
+- Passwords are hashed with bcryptjs; only refresh-token hashes are stored.
+- Protected routes use authenticate; role-restricted routes additionally use authorize(...roles).
 - Keep access tokens in memory rather than localStorage.
-- Production deployments must use HTTPS and a unique, high-entropy `JWT_ACCESS_SECRET`.
+- Production deployments must use HTTPS and a unique, high-entropy JWT_ACCESS_SECRET.
 
 ## Error responses
 
-Validation errors return HTTP 400 with field-level details. Invalid credentials or expired tokens return HTTP 401. Insufficient role permissions return HTTP 403. Missing resources return HTTP 404. Conflicts such as duplicate records or category deactivation constraints return HTTP 409.
+Validation errors return HTTP 400. Invalid credentials or expired tokens return HTTP 401. Insufficient role permissions return HTTP 403. Missing resources return HTTP 404. Conflicts such as unavailable slots or duplicate records return HTTP 409.
