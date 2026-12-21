@@ -136,6 +136,7 @@ npm run build --workspace=client
 8. Reviews, admin dashboard, and moderation audit
 9. Validation tests, authentication rate limits, CI workflow, and production readiness
 10. Replica-set-backed API integration tests for critical business journeys
+11. Customer marketplace browsing, service details, availability selection, and booking request UI
 
 Implementation is committed for these phases. Runtime verification remains dependent on a successful local or GitHub Actions test/build run and staging checks.
 
@@ -147,6 +148,14 @@ Implementation is committed for these phases. Runtime verification remains depen
 - Location updates are rate-limited in the browser, delivered to the booking customer over Socket.IO, and considered stale after two minutes.
 - Providers can stop sharing; the last saved coordinates are deleted. Coordinates are also cleared when a booking is completed, cancelled, or rejected.
 - The API verifies booking ownership and role for every location operation.
+
+## Customer marketplace
+
+- Visit `/services` to browse active approved service listings. Search by text, filter by category and currency, sort by newest or price, and paginate results.
+- Open a service detail page to view the provider, price, duration, and available start times.
+- Select a date within the next seven days and an available start time. The interface checks for a complete contiguous 15-minute slot window matching the service duration before allowing a booking request.
+- Booking creation is customer-only and is revalidated atomically by the API. Successful requests appear in `/account/bookings`; provider confirmation is still required.
+- Availability can change between viewing and submission. The API remains authoritative and the interface reports conflicts so the customer can choose another time.
 
 ## Frontend authentication
 
