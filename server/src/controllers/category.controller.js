@@ -17,13 +17,12 @@ export const createCategory = asyncHandler(async (req, res) => {
 });
 
 export const updateCategory = asyncHandler(async (req, res) => {
-  const category = await Category.findByIdAndUpdate(
-    req.validated.params.id,
-    { $set: req.validated.body },
-    { new: true, runValidators: true }
-  );
-
+  const category = await Category.findById(req.validated.params.id);
   if (!category) return res.status(404).json({ success: false, message: "Category not found." });
+
+  Object.assign(category, req.validated.body);
+  await category.save();
+
   return res.status(200).json({ success: true, message: "Category updated.", data: { category } });
 });
 
@@ -31,11 +30,14 @@ export const deactivateCategory = asyncHandler(async (req, res) => {
   const category = await Category.findById(req.validated.params.id);
   if (!category) return res.status(404).json({ success: false, message: "Category not found." });
 
-  const activeServices = await Service.countDocuments({ category: category._id, status: "active" });
-  if (activeServices > 0) {
+  const dependentServices = await Service.countDocuments({
+    category: category._id,
+    status: { $in: ["active", "pending_review"] }
+  });
+  if (dependentServices > 0) {
     return res.status(409).json({
       success: false,
-      message: "Move or deactivate active services in this category before deactivating it."
+      message: "Move or deactivate active and pending services in this category before deactivating it."
     });
   }
 
