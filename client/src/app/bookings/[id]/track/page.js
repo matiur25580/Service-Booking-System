@@ -41,6 +41,7 @@ export default function TrackBookingPage() {
       }
     };
     loadLocation();
+    const refreshTimer = setInterval(loadLocation, 30000);
 
     const socket = io(API_URL, {
       auth: { accessToken },
@@ -68,6 +69,7 @@ export default function TrackBookingPage() {
     });
     return () => {
       active = false;
+      clearInterval(refreshTimer);
       socket.disconnect();
     };
   }, [status, accessToken, id]);
