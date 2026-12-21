@@ -47,3 +47,10 @@ export const emitProviderLocation = (io, booking, location) => {
     location
   });
 };
+
+export const emitProviderLocationCleared = (io, booking) => {
+  if (!io) return;
+  io.to(getUserRoom(booking.customer._id || booking.customer)).emit("booking:provider_location_cleared", {
+    bookingId: booking._id.toString()
+  });
+};
