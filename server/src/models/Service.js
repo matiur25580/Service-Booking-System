@@ -19,7 +19,7 @@ const serviceSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 serviceSchema.index({ title: "text", description: "text" });
-serviceSchema.index({ status: 1, category: 1, priceAmount: 1, createdAt: -1 });
+serviceSchema.index({ status: 1, category: 1, currency: 1, priceAmount: 1, createdAt: -1 });
 serviceSchema.index({ provider: 1, status: 1, createdAt: -1 });
 
 const Service = mongoose.model("Service", serviceSchema);
