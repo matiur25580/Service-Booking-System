@@ -7,11 +7,15 @@ const LOCATION_MAX_AGE_MS = 2 * 60 * 1000;
 
 export const updateProviderLocation = asyncHandler(async (req, res) => {
   const { latitude, longitude, accuracy } = req.validated.body;
-  const booking = await Booking.findOne({
-    _id: req.validated.params.id,
-    provider: req.user._id,
-    status: { $in: TRACKABLE_STATUSES }
-  }).populate("customer", "_id");
+  const booking = await Booking.findOneAndUpdate(
+    {
+      _id: req.validated.params.id,
+      provider: req.user._id,
+      status: { $in: TRACKABLE_STATUSES }
+    },
+    { $set: { providerLocation: location } },
+    { new: true, runValidators: true }
+  ).populate("customer", "_id");
 
   if (!booking) {
     return res.status(404).json({
@@ -26,9 +30,6 @@ export const updateProviderLocation = asyncHandler(async (req, res) => {
     ...(accuracy !== undefined ? { accuracy } : {}),
     updatedAt: new Date()
   };
-
-  booking.providerLocation = location;
-  await booking.save();
 
   const publicLocation = {
     latitude: location.latitude,
