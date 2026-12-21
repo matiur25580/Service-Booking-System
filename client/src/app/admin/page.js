@@ -24,6 +24,7 @@ export default function AdminDashboardPage() {
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
+  const [auditLogs, setAuditLogs] = useState([]);
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/login");
@@ -33,8 +34,16 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (status !== "authenticated" || user?.role !== "admin" || !accessToken) return;
     let active = true;
-    apiRequest("/admin/dashboard", { token: accessToken })
-      .then((result) => { if (active) setDashboard(result.data); })
+    Promise.all([
+      apiRequest("/admin/dashboard", { token: accessToken }),
+      apiRequest("/admin/audit-logs?limit=10", { token: accessToken })
+    ])
+      .then(([dashboardResult, auditResult]) => {
+        if (active) {
+          setDashboard(dashboardResult.data);
+          setAuditLogs(auditResult.data.logs || []);
+        }
+      })
       .catch((requestError) => { if (active) setError(requestError.message); });
     return () => { active = false; };
   }, [status, user, accessToken]);
@@ -51,8 +60,12 @@ export default function AdminDashboardPage() {
         token: accessToken,
         body: JSON.stringify({ status: nextStatus, ...(rejectionReason ? { rejectionReason } : {}) })
       });
-      const refreshed = await apiRequest("/admin/dashboard", { token: accessToken });
+      const [refreshed, auditResult] = await Promise.all([
+        apiRequest("/admin/dashboard", { token: accessToken }),
+        apiRequest("/admin/audit-logs?limit=10", { token: accessToken })
+      ]);
       setDashboard(refreshed.data);
+      setAuditLogs(auditResult.data.logs || []);
       setActionMessage(nextStatus === "active" ? "Service approved and published." : "Service rejected.");
       setError("");
     } catch (requestError) {
@@ -106,6 +119,21 @@ export default function AdminDashboardPage() {
                 </article>
               ))}
               {!(dashboard.pendingServiceList || []).length && <p className="py-4 text-sm text-slate-500">No services are waiting for review.</p>}
+            </div>
+          </div>
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-xl font-bold text-slate-900">Admin audit trail</h2>
+            <div className="mt-4 divide-y divide-slate-100">
+              {auditLogs.map((log) => (
+                <div key={log._id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+                  <div>
+                    <p className="font-semibold text-slate-900">{log.action.replaceAll(".", " ")}</p>
+                    <p className="mt-1 text-slate-500">By {log.actor?.name || "Admin"} · {log.metadata?.serviceTitle || "Service"}</p>
+                  </div>
+                  <time className="text-slate-500">{new Date(log.createdAt).toLocaleString()}</time>
+                </div>
+              ))}
+              {!auditLogs.length && <p className="py-3 text-sm text-slate-500">No moderation actions recorded yet.</p>}
             </div>
           </div>
           <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6">
