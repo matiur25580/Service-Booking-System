@@ -8,45 +8,60 @@ The MongoDB collections are introduced alongside their feature phases.
 | refreshsessions | Hashed refresh-token sessions, expiry, and revocation |
 | categories | Service taxonomy and public visibility |
 | services | Provider-owned service listings, pricing, duration, moderation state |
-| providerProfiles | Provider-specific profile, verification, and service area |
-| availabilitySlots | Provider availability and reservable time windows |
-| bookings | Customer, provider, service, schedule, and lifecycle state |
+| availabilityslots | Provider/service-specific 15-minute inventory units |
+| bookings | Customer, provider, service, schedule, price snapshot, and lifecycle state |
 | reviews | Customer feedback tied to completed bookings |
 | notifications | Persisted in-app notifications |
 | locationUpdates | Provider location samples for active bookings |
 
-## Categories
+## Categories and services
 
-Category documents contain `name`, generated unique `slug`, optional `description`, and `isActive`. Public category discovery returns active categories only. Category deactivation is blocked while active or pending-review services depend on it.
+Category documents contain name, generated unique slug, optional description, and isActive.
 
-## Services
-
-Service documents reference a provider (`users`) and category, and store `title`, `description`, `priceAmount`, ISO-style three-letter `currency`, `durationMinutes`, image URLs, moderation `status`, and optional `rejectionReason`.
-
-Moderation states:
-
-- `pending_review`: new or provider-edited listing awaiting admin approval.
-- `active`: approved and visible to customers.
-- `rejected`: admin rejected the listing; provider can edit and resubmit.
-- `inactive`: provider deactivated the listing.
+Service documents reference a provider (users) and category, and store title, description, priceAmount, three-letter currency, durationMinutes, image URLs, moderation status, and optional rejectionReason. Service duration must be a multiple of 15 minutes to match the availability inventory unit.
 
 Indexes:
-
-- Text index on service title and description for catalog search.
-- Compound index on status, category, price, and creation date for public catalog filters.
-- Compound index on provider, status, and creation date for provider dashboards.
+- Text index on service title and description.
+- Compound index on status, category, currency, price, and creation date.
+- Compound index on provider, status, and creation date.
 - Unique indexes on category name and slug.
 
-Provider ownership is enforced by querying service records with both `_id` and the authenticated provider ID. A provider ID supplied by the client is never used to establish ownership.
+Provider ownership is enforced using both service ID and authenticated provider ID.
 
-## Booking integrity
+## Availability slots
 
-A client-side availability check is not sufficient. The booking workflow must reserve a slot atomically on the server and enforce uniqueness at the database level. The implementation will define a canonical slot identity and indexes before enabling booking creation.
+Provider availability is stored as discrete 15-minute documents rather than an unbounded array embedded in a provider document. A provider creates an availability window for one active service; the API expands it into 15-minute slot documents.
 
-## Booking lifecycle
+Each slot stores provider, service, startAt, endAt, status (available, booked, or blocked), and an optional booking reference.
 
-Initial lifecycle proposal:
+Indexes:
+- Unique { provider: 1, startAt: 1 } prevents duplicate provider inventory at the same start time, including overlapping windows aligned to the 15-minute grid.
+- { service: 1, status: 1, startAt: 1 } supports public availability lookup.
+- { provider: 1, status: 1, startAt: 1 } supports provider availability management.
 
-`pending → confirmed → on_the_way → in_progress → completed`
+## Bookings and concurrency
 
-Cancellation and rejection transitions, allowed actors, and terminal states will be specified in the booking-domain implementation.
+A booking stores customer/provider/service references, reserved slot IDs, start/end timestamps, a price and currency snapshot, current status, and status history.
+
+Booking creation runs in a MongoDB transaction:
+1. Read the active service and required consecutive 15-minute availability units.
+2. Verify every required unit exists and is contiguous.
+3. Atomically change all selected units from available to booked.
+4. Create the booking and associate the reserved units with it.
+5. Commit both reservation and booking together.
+
+If any unit was taken concurrently or the booking insert fails, the transaction aborts, so partial reservations are not retained. A unique multikey index on bookings.slotIds provides a second database-level guard against reserving the same slot in separate bookings.
+
+Cancellation and provider rejection release all reserved units in the same transaction that updates booking status. Completed bookings retain their slot reservations as historical inventory.
+
+**Deployment requirement:** multi-document transactions require MongoDB running as a replica set or on a sharded cluster. A standalone local MongoDB server is insufficient. MongoDB Atlas supports transactions when configured appropriately.
+
+## Booking lifecycle and permissions
+
+- pending → provider may confirm or reject; customer may cancel.
+- confirmed → provider may set on_the_way; customer may cancel.
+- on_the_way → provider may set in_progress.
+- in_progress → provider may set completed.
+- completed, cancelled, and rejected are terminal states.
+
+Only the booking's customer or provider can access its status endpoint, and each role has a restricted transition set. Cancellation/rejection records a reason when supplied and releases reserved availability units transactionally.
