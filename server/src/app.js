@@ -7,6 +7,8 @@ import healthRoutes from "./routes/health.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import serviceRoutes from "./routes/service.routes.js";
+import availabilityRoutes from "./routes/availability.routes.js";
+import bookingRoutes from "./routes/booking.routes.js";
 import { notFound } from "./middlewares/notFound.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
 
@@ -33,6 +35,8 @@ app.use("/api/v1/health", healthRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/categories", categoryRoutes);
 app.use("/api/v1/services", serviceRoutes);
+app.use("/api/v1/availability", availabilityRoutes);
+app.use("/api/v1/bookings", bookingRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
