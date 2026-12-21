@@ -56,6 +56,11 @@ export const createAvailability = asyncHandler(async (req, res) => {
 
 export const listPublicAvailability = asyncHandler(async (req, res) => {
   const { serviceId, from, to } = req.validated.query;
+  const serviceIsActive = await Service.exists({ _id: serviceId, status: "active" });
+  if (!serviceIsActive) {
+    return res.status(404).json({ success: false, message: "Active service not found." });
+  }
+
   const slots = await AvailabilitySlot.find({
     service: serviceId,
     status: "available",
