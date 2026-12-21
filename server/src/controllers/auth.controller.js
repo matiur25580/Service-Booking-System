@@ -16,6 +16,13 @@ const cookieOptions = () => ({
   maxAge: REFRESH_TOKEN_TTL_MS
 });
 
+const clearRefreshCookie = (res) => res.clearCookie("refreshToken", {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict",
+  path: "/api/v1/auth"
+});
+
 const publicUser = (user) => ({
   id: user._id,
   name: user.name,
@@ -92,13 +99,13 @@ export const refresh = asyncHandler(async (req, res) => {
   );
 
   if (!currentSession) {
-    res.clearCookie("refreshToken", cookieOptions());
+    clearRefreshCookie(res);
     return res.status(401).json({ success: false, message: "Refresh token is invalid or expired. Please log in again." });
   }
 
   const user = await User.findById(currentSession.user).select("_id name email role isActive");
   if (!user || !user.isActive) {
-    res.clearCookie("refreshToken", cookieOptions());
+    clearRefreshCookie(res);
     return res.status(401).json({ success: false, message: "Account is unavailable." });
   }
 
@@ -121,7 +128,7 @@ export const logout = asyncHandler(async (req, res) => {
     );
   }
 
-  res.clearCookie("refreshToken", cookieOptions());
+  clearRefreshCookie(res);
   return res.status(200).json({ success: true, message: "Logged out successfully." });
 });
 
