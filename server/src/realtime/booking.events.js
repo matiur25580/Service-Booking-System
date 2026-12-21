@@ -39,3 +39,11 @@ export const emitBookingStatusUpdated = (io, booking, changedBy) => {
   io.to(getUserRoom(booking.provider._id)).emit("booking:status_updated", payload);
   io.to(getUserRoom(booking.customer._id)).emit("booking:status_updated", payload);
 };
+
+export const emitProviderLocation = (io, booking, location) => {
+  if (!io) return;
+  io.to(getUserRoom(booking.customer._id || booking.customer)).emit("booking:provider_location", {
+    bookingId: booking._id.toString(),
+    location
+  });
+};
