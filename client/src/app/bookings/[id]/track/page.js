@@ -52,6 +52,11 @@ export default function TrackBookingPage() {
       setLocation(payload.location);
       setMessage("");
     });
+    socket.on("booking:provider_location_cleared", (payload) => {
+      if (payload?.bookingId !== id) return;
+      setLocation(null);
+      setMessage("The provider stopped sharing their location.");
+    });
     socket.on("booking:status_updated", (payload) => {
       if (payload?.booking?.id === id) {
         setBookingStatus(payload.booking.status);
