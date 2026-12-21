@@ -1,4 +1,5 @@
 import "./globals.css";
+import RealtimeNotifications from "../components/realtime/RealtimeNotifications";
 
 export const metadata = {
   title: {
@@ -12,7 +13,9 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <RealtimeNotifications>{children}</RealtimeNotifications>
+      </body>
     </html>
   );
 }
