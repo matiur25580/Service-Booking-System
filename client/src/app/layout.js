@@ -1,4 +1,5 @@
 import "./globals.css";
+import { AuthProvider } from "../components/auth/AuthProvider";
 import RealtimeNotifications from "../components/realtime/RealtimeNotifications";
 
 export const metadata = {
@@ -14,7 +15,9 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <RealtimeNotifications>{children}</RealtimeNotifications>
+        <AuthProvider>
+          <RealtimeNotifications>{children}</RealtimeNotifications>
+        </AuthProvider>
       </body>
     </html>
   );
