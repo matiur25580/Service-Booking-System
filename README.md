@@ -2,17 +2,17 @@
 
 A real-time local services marketplace that connects customers with service providers such as electricians, plumbers, salons, and other local professionals.
 
-> **Current status:** Phase 1 foundation and initial authentication module are implemented. Service discovery, booking, real-time updates, and tracking remain planned.
+> **Current status:** Phase 1 foundation, Phase 2 authentication/RBAC, and the initial Phase 3 service catalog API are implemented. Runtime and database integration testing remain to be completed locally.
 
-## Planned technology
+## Technology
 
 - **Frontend:** Next.js App Router, JavaScript, Tailwind CSS
 - **Backend:** Node.js, Express.js
 - **Database:** MongoDB, Mongoose
-- **Real-time:** Socket.IO
-- **Authentication:** JWT with refresh-token flow
+- **Real-time:** Socket.IO (planned)
+- **Authentication:** JWT access tokens and rotating refresh tokens
 - **Authorization:** Role-based access control (RBAC)
-- **Maps:** Leaflet and OpenStreetMap
+- **Maps:** Leaflet and OpenStreetMap (planned)
 - **Testing:** Jest
 - **API tooling:** Postman
 - **Deployment target:** Render
@@ -21,117 +21,106 @@ A real-time local services marketplace that connects customers with service prov
 
 - **Customer:** discover services, book providers, track bookings, and review completed work.
 - **Provider:** manage profile, services, pricing, availability, and booking status.
-- **Admin:** verify providers, moderate services, manage users, and review platform activity.
+- **Admin:** manage categories, review provider service listings, verify providers, and moderate platform activity.
 
 ## Repository structure
 
 ```text
 .
 ├── client/                 # Next.js frontend
-├── server/                 # Express API
+├── server/
 │   └── src/
 │       ├── config/
+│       ├── controllers/
 │       ├── middlewares/
+│       ├── models/
 │       ├── routes/
 │       ├── utils/
-│       ├── app.js
-│       └── server.js
+│       └── validators/
 ├── docs/
-│   ├── architecture.md
-│   ├── database-design.md
-│   └── api-documentation.md
-├── package.json            # npm workspaces
-└── .gitignore
+└── package.json            # npm workspaces
 ```
-
-## Prerequisites
-
-- Node.js 20 or newer
-- npm 10 or newer
-- A running MongoDB instance or MongoDB Atlas database
 
 ## Local setup
 
-1. Clone the repository:
+Requirements: Node.js 20+, npm 10+, and MongoDB.
 
-   ```bash
-   git clone https://github.com/matiur25580/Service-Booking-System.git
-   cd Service-Booking-System
-   ```
+```bash
+git clone https://github.com/matiur25580/Service-Booking-System.git
+cd Service-Booking-System
+npm install
+cp server/.env.example server/.env
+```
 
-2. Install all workspace dependencies from the repository root:
+Set `MONGODB_URI`, `CLIENT_URL`, and a unique `JWT_ACCESS_SECRET` in `server/.env`. Then run:
 
-   ```bash
-   npm install
-   ```
+```bash
+npm run dev
+npm test
+```
 
-3. Create the backend environment file:
+Frontend: http://localhost:3000  
+API: http://localhost:5000  
+Health: http://localhost:5000/api/v1/health
 
-   ```bash
-   cp server/.env.example server/.env
-   ```
+## API overview
 
-4. Update `MONGODB_URI` in `server/.env` with your local or Atlas connection string.
-5. Replace `JWT_ACCESS_SECRET` with a unique random secret of at least 32 characters. Never reuse a development secret in production.
+Base URL: `/api/v1`
 
-5. Start frontend and backend together:
+### Authentication
 
-   ```bash
-   npm run dev
-   ```
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/auth/register` | Public | Register customer/provider |
+| POST | `/auth/login` | Public | Login |
+| POST | `/auth/refresh` | Refresh cookie + trusted origin | Rotate refresh session |
+| POST | `/auth/logout` | Refresh cookie + trusted origin | Revoke refresh session |
+| GET | `/auth/me` | Authenticated | Current user |
 
-   - Frontend: http://localhost:3000
-   - API: http://localhost:5000
-   - Health check: http://localhost:5000/api/v1/health
+### Categories
 
-Run a workspace independently with `npm run dev:client` or `npm run dev:server`.
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/categories` | Public | List active categories |
+| POST | `/categories` | Admin | Create category |
+| PATCH | `/categories/:id` | Admin | Update category |
+| DELETE | `/categories/:id` | Admin | Deactivate category; blocked while active/pending services depend on it |
 
-## Environment variables
+### Services
 
-| Variable | Description |
-| --- | --- |
-| NODE_ENV | Runtime environment |
-| PORT | Express server port |
-| CLIENT_URL | Allowed frontend origin for CORS |
-| MONGODB_URI | MongoDB connection string |
-| JWT_ACCESS_SECRET | Strong secret used to sign access tokens |
-| JWT_ACCESS_EXPIRES_IN | Access-token lifetime, e.g. `15m` |
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/services` | Public | Search and filter active services |
+| GET | `/services/:id` | Public | Service details for active listing |
+| GET | `/services/mine` | Provider | List own service listings |
+| POST | `/services` | Provider | Create listing; starts in pending review |
+| PATCH | `/services/:id` | Owning provider | Update own listing; resubmits for review |
+| DELETE | `/services/:id` | Owning provider | Deactivate own listing |
+| PATCH | `/services/:id/moderation` | Admin | Approve or reject listing |
 
-Never commit real credentials or production secrets.
+Public listing query parameters: `q`, `category` (category slug), `providerId`, `minPrice`, `maxPrice`, `currency`, `page`, `limit`, and `sort` (`newest`, `price_asc`, `price_desc`). Price filtering/sorting requires an explicit currency so values in different currencies are never compared as if equivalent. Page size is capped at 50.
+
+New or provider-edited services are not publicly visible until an admin approves them. Rejecting a listing requires a reason. Provider ownership is checked in the database query, not trusted from request payloads.
+
+## Security and engineering notes
+
+- Public registration cannot create admin accounts.
+- Access tokens should remain in memory; refresh tokens are HttpOnly cookies and only their hashes are stored.
+- Validate request bodies, path parameters, and query strings before controller execution.
+- Keep business logic in controllers/services, not route definitions.
+- Prevent double booking with atomic database operations and database indexes when the booking phase is implemented.
+- Add integration tests for authorization and persistence before production deployment.
 
 ## Development roadmap
 
-1. Project foundation and architecture
-2. Authentication, refresh tokens, and RBAC
-3. Service catalog, categories, search, and filters
+1. Project foundation and architecture — implemented
+2. Authentication, refresh tokens, and RBAC — implementation committed; runtime tests pending
+3. Service catalog, categories, search, filters, and moderation — initial API implementation committed; runtime tests pending
 4. Provider availability and concurrency-safe booking engine
 5. Socket.IO notifications and booking status updates
 6. Provider live location and customer map view
 7. Booking history, reviews, and admin dashboard
-8. Automated tests, security hardening, deployment, and documentation
-
-## Authentication API
-
-Base path: `/api/v1/auth`
-
-| Method | Endpoint | Access | Purpose |
-| --- | --- | --- | --- |
-| POST | `/register` | Public | Create a customer or provider account |
-| POST | `/login` | Public | Verify credentials and issue tokens |
-| POST | `/refresh` | Refresh cookie | Rotate refresh token and issue a new access token |
-| POST | `/logout` | Refresh cookie | Revoke the current refresh session |
-| GET | `/me` | Bearer access token | Return the authenticated account |
-
-The access token is returned in the JSON response and should be sent as `Authorization: Bearer <token>`. The refresh token is stored in an HttpOnly, SameSite=Strict cookie; browser requests to auth endpoints must include credentials. Refresh tokens are opaque, stored only as SHA-256 hashes in MongoDB, rotated on refresh, and revocable on logout. Public registration cannot create admin accounts.
-
-## Engineering principles
-
-- Keep business logic out of route handlers.
-- Validate request data and authorize every protected operation on the server.
-- Treat database state as the source of truth; socket events only communicate committed changes.
-- Prevent double booking with atomic database operations and appropriate indexes.
-- Add tests for critical business rules and failure cases.
-- Use small, descriptive commits.
+8. Automated integration tests, security hardening, deployment, and documentation
 
 ## Documentation
 
