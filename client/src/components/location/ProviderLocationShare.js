@@ -29,8 +29,14 @@ export default function ProviderLocationShare({ bookingId }) {
   };
 
   useEffect(() => () => {
-    if (watchId.current !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId.current);
-  }, []);
+    if (watchId.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchId.current);
+      void apiRequest(`/bookings/${bookingId}/location`, {
+        method: "DELETE",
+        token: accessToken
+      }).catch(() => {});
+    }
+  }, [bookingId, accessToken]);
 
   const startSharing = () => {
     if (!navigator.geolocation) {
