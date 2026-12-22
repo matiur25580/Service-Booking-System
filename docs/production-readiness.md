@@ -70,3 +70,19 @@ STAGING_API_URL=https://your-api-host.example STAGING_CLIENT_URL=https://your-fr
 ```
 
 The script verifies the API health payload, MongoDB connectivity, the configured frontend CORS origin with credentials, and rejection of an untrusted origin. It does not create data or authenticate as a user. Replace the example hostnames with the actual staging origins; do not commit secrets or real environment values.
+
+
+## Enterprise hardening additions (candidate branch)
+
+The `feat/enterprise-hardening-phase-2` candidate adds the following code and operator assets. These are not production sign-off:
+
+- [ ] Merge and verify the Redis/BullMQ reliability candidate first; it remains in open PR #1.
+- [ ] Verify the new `/health/live` and `/health/ready` probes in CI and on staging. Configure the host health check to use `/api/v1/health/ready`.
+- [ ] Confirm JSON request logs and `x-request-id` correlation in the hosted log service. Logs intentionally omit query strings, headers, bodies, cookies, tokens, and GPS coordinates.
+- [ ] Run the new responsive and keyboard-navigation Playwright checks at 320, 360, 375, 390, 768, 1024, and 1280 CSS pixels. These checks are not a substitute for a full WCAG 2.2 AA audit with assistive technology.
+- [ ] Configure Actions secrets `STAGING_API_URL` and `STAGING_CLIENT_URL`, then manually run `.github/workflows/staging-smoke.yml`.
+- [ ] Provision Atlas backup/PITR policy and complete a restore drill using `server/scripts/backup-restore-drill.sh` against a separate disposable target. Record actual RPO/RTO and verify restored application reads.
+- [ ] Configure a log/metrics/alerting provider and route test alerts to an on-call recipient. Structured request logs and readiness probes alone do not constitute full monitoring.
+- [ ] Approve the payment/refund business rules and provider account before implementing the gateway. The current [payment integration design](payment-integration.md) is a specification only; payment capture, webhook processing, ledger, refunds, and payouts are not implemented.
+
+See [operations runbook](operations-runbook.md) for health probes, log hygiene, alert thresholds, staging verification, and backup/restore operations.
