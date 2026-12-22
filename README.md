@@ -180,6 +180,7 @@ Implementation is committed for these phases. Runtime verification remains depen
 - API documentation: [docs/api-documentation.md](docs/api-documentation.md)
 - Production readiness: [docs/production-readiness.md](docs/production-readiness.md)
 - Testing strategy: [docs/testing-strategy.md](docs/testing-strategy.md)
+- Enterprise product roadmap: [docs/enterprise-product-roadmap.md](docs/enterprise-product-roadmap.md)
 
 
 ## Browser end-to-end testing
