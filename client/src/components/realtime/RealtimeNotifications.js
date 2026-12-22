@@ -41,7 +41,7 @@ export default function RealtimeNotifications({ children }) {
       const booking = payload?.booking;
       if (!booking?.id) return;
       const notification = {
-        id: `${type}-${booking.id}-${Date.now()}`,
+        id: payload.eventId || `${type}-${booking.id}-${booking.status || "created"}`,
         type,
         title: type === "created" ? "New booking" : "Booking updated",
         message: type === "created"
@@ -49,7 +49,9 @@ export default function RealtimeNotifications({ children }) {
           : `Booking for ${booking.service?.title || "a service"} is now ${String(booking.status || "updated").replaceAll("_", " ")}.`,
         createdAt: new Date().toISOString()
       };
-      setNotifications((current) => [notification, ...current].slice(0, 5));
+      setNotifications((current) => current.some((item) => item.id === notification.id)
+        ? current
+        : [notification, ...current].slice(0, 5));
     };
 
     socket.on("connect", onConnect);

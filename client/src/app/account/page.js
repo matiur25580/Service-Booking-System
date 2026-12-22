@@ -33,7 +33,7 @@ export default function AccountPage() {
           <p className="mt-1 font-semibold capitalize text-slate-900">{user.role}</p>
         </div>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/account/bookings" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700">My bookings</Link>
+          <Link href="/account/bookings" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700">My bookings</Link>\n          <Link href="/notifications" className="rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">Notifications</Link>
           {user.role === "provider" && <Link href="/provider" className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700">Provider workspace</Link>}
           {user.role === "admin" && <Link href="/admin" className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700">Admin dashboard</Link>}
           {user.role === "customer" && <Link href="/services" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Browse services</Link>}

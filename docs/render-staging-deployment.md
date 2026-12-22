@@ -16,7 +16,7 @@ This repository includes a Render Blueprint at `/render.yaml` for a separate sta
 3. Review the proposed resources. The Blueprint creates two web services:
    - `service-booking-api-staging`
    - `service-booking-client-staging`
-4. Before deploying, provide the prompted values for `MONGODB_URI` and `CLIENT_URL` on the API service, and `NEXT_PUBLIC_API_URL` on the frontend service. Do not commit these values to Git.
+4. Before deploying, provide the prompted values for `MONGODB_URI` and `CLIENT_URL` on the API service, and `NEXT_PUBLIC_API_URL` on the frontend service. If a private Redis instance is provisioned, also set `REDIS_URL` on the API service. Do not commit these values to Git.
 5. Use the exact HTTPS origins assigned by Render:
    - `CLIENT_URL`: frontend origin, e.g. `https://your-frontend.onrender.com`
    - `NEXT_PUBLIC_API_URL`: API origin, e.g. `https://your-api.onrender.com`
@@ -54,7 +54,7 @@ Use only synthetic staging data. Do not use real customer information.
 
 ## Current limitations
 
-- The Blueprint provisions application services only. It does not create a MongoDB Atlas cluster or configure Atlas network access.
+- The Blueprint provisions application services only. It does not create a MongoDB Atlas cluster, a Redis instance, or configure Atlas/Redis network access. `REDIS_URL` is an optional external secret; provide it before enabling multi-instance API scaling. When configured, it is shared by distributed rate limiting, the Socket.IO adapter, and BullMQ booking-notification workers. MongoDB stores the transactional outbox so pending events can be recovered after a process interruption.
 - The Render Dashboard must be connected to this repository and the Blueprint must be explicitly deployed by an authorized workspace member.
 - The smoke test is read-only and does not create accounts or bookings.
 - Free Render services may sleep when idle; the first request after inactivity can be delayed.

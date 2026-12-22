@@ -1,10 +1,11 @@
+import { createAdapter } from "@socket.io/redis-adapter";
 import { Server } from "socket.io";
 import User from "../models/User.js";
 import { verifyAccessToken } from "../utils/tokens.js";
 
 const userRoom = (userId) => `user:${userId}`;
 
-export const initializeSocketServer = (httpServer) => {
+export const initializeSocketServer = (httpServer, redisClients = null) => {
   const allowedOrigin = process.env.CLIENT_URL || "http://localhost:3000";
   const io = new Server(httpServer, {
     cors: {
@@ -21,6 +22,10 @@ export const initializeSocketServer = (httpServer) => {
     pingInterval: 25000,
     pingTimeout: 20000
   });
+
+  if (redisClients?.pubClient?.status === "ready" && redisClients?.subClient?.status === "ready") {
+    io.adapter(createAdapter(redisClients.pubClient, redisClients.subClient));
+  }
 
   io.use(async (socket, next) => {
     try {

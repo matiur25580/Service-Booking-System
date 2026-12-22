@@ -109,6 +109,23 @@ Cancellation and rejection release reserved availability units in the same trans
 Validation errors return HTTP 400. Invalid credentials or expired tokens return HTTP 401. Insufficient role permissions return HTTP 403. Missing resources return HTTP 404. Conflicts such as unavailable slots or duplicate records return HTTP 409.
 
 
+## Durable notification inbox
+
+Booking creation and booking status transitions create one inbox record for each booking participant in the same MongoDB transaction as the booking and notification-outbox event. This makes notification history durable even when a browser is offline or a Socket.IO event is missed.
+
+All routes below require an access token. Every query and mutation is scoped to the authenticated recipient; clients cannot read or mark another user's notifications.
+
+- `GET /notifications?page=1&limit=20&unreadOnly=false` — list the current user's notifications, newest first. `limit` is capped at 50. The response includes `notifications`, `unreadCount`, and pagination metadata.
+- `GET /notifications/unread-count` — return the current user's unread count.
+- `PATCH /notifications/:id/read` — mark one owned notification as read. Repeating the request is idempotent; an ID belonging to another account returns 404.
+- `PATCH /notifications/read-all` — mark all of the current user's unread notifications as read and return the modified count.
+
+Notification records contain a type, concise title/message, booking reference, status, service title, booking start time, creation time, and nullable `readAt`. They intentionally do not copy authentication secrets, email addresses, GPS coordinates, or arbitrary client-provided payloads.
+
+A unique recipient/dedupe-key index prevents duplicate inbox records for the same outbox event and recipient. The booking transaction atomically persists the booking, outbox event, and inbox records. Socket.IO remains the low-latency live update path; clients can use the inbox API to recover history after reconnecting.
+
+Current scope is booking-created and booking-status-updated notifications for customer/provider participants. Email/push channels, notification preferences, retention/archival jobs, a frontend notification bell/page, and explicit recipient-device acknowledgement are not yet implemented. The outbox's delivered state still means server-side Socket.IO publication, not device display.
+
 ## Real-time booking events (Socket.IO)
 
 The Socket.IO server shares the HTTP API origin and port. The browser must connect with the short-lived access token in the handshake auth payload; do not send the refresh cookie or place tokens in query strings.

@@ -7,21 +7,27 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand",
-    "test:staging": "node scripts/staging-smoke-test.js"
+    "test:staging": "node scripts/staging-smoke-test.js",
+    "test:payments": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand --runTestsByPath tests/razorpay-signatures.test.js"
   },
   "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
     "bcryptjs": "^3.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
+    "express-rate-limit": "^7.5.1",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.19.0",
     "morgan": "^1.10.1",
-    "zod": "^3.25.76",
+    "rate-limit-redis": "^4.2.1",
+    "redis": "^4.7.0",
     "socket.io": "^4.8.1",
-    "express-rate-limit": "^7.5.1"
+    "zod": "^3.25.76",
+    "ioredis": "^5.9.1",
+    "bullmq": "^5.58.5"
   },
   "devDependencies": {
     "jest": "^30.2.0",

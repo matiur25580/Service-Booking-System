@@ -19,7 +19,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Verify CORS allows only the intended frontend origin and credentials.
 - [ ] Keep Helmet enabled and request body size limits in place.
 - [ ] Verify login, registration, refresh, and provider-location rate limits in staging.
-- [ ] The included express-rate-limit default memory store is per process. Use a shared store (for example Redis) before running multiple API instances so limits are consistent across instances.
+- [ ] Configure a private Redis service and set REDIS_URL before running multiple API instances. Authentication, registration, refresh, and provider-location rate-limit counters then use a shared Redis store; without REDIS_URL, the fallback is process-local and suitable only for single-process development.
 - [ ] Confirm admin registration is disabled and admin accounts are provisioned through a trusted process.
 - [ ] Verify customer/provider/admin authorization for every protected route.
 - [ ] Confirm refresh cookies are HttpOnly, Secure in production, and use the configured SameSite policy.
@@ -44,7 +44,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Test provider location permission denial, sharing, stopping, reconnecting, and stale-location handling.
 - [ ] Verify Socket.IO rooms only deliver private booking events to the intended customer/provider.
 - [ ] Run and verify the real Socket.IO integration suite: authenticated handshakes, token expiry disconnect, private room membership, participant-only booking events, customer-only location events, and disconnect cleanup.
-- [ ] Verify multi-instance event delivery after configuring a shared Socket.IO adapter (for example, Redis) in staging.
+- [ ] Verify multi-instance event delivery after configuring the Redis Socket.IO adapter in staging; the CI Redis integration test verifies two local server instances, but hosted staging still needs its own check.
 - [ ] Confirm map tiles and geolocation work over HTTPS.
 
 ## Release and observability
@@ -58,7 +58,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 
 ## Current automation scope
 
-GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite includes replica-set-backed API integration checks for booking concurrency, cancellation/rejection slot release, provider-location ownership, location rate limits, and location clearing. Unit tests verify private realtime event routing helpers. The backend Jest suite now includes real local Socket.IO client/server integration tests for authentication, token expiry, private room membership, event privacy, and disconnect cleanup. CI still does not deploy the application or verify multi-node event delivery or hosted staging behavior.
+GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite includes replica-set-backed API integration checks for booking concurrency, cancellation/rejection slot release, provider-location ownership, location rate limits, and location clearing. Unit tests verify private realtime event routing helpers. The backend Jest suite includes real Socket.IO authentication tests and, when REDIS_URL is supplied, Redis-backed integration checks for shared rate-limit counters across two Express instances and private-room event delivery across two Socket.IO servers. CI still does not deploy the application or verify hosted staging behavior, Redis failover under load, or production capacity.
 
 
 ## Staging smoke-test command
@@ -70,3 +70,24 @@ STAGING_API_URL=https://your-api-host.example STAGING_CLIENT_URL=https://your-fr
 ```
 
 The script verifies the API health payload, MongoDB connectivity, the configured frontend CORS origin with credentials, and rejection of an untrusted origin. It does not create data or authenticate as a user. Replace the example hostnames with the actual staging origins; do not commit secrets or real environment values.
+
+
+## Enterprise hardening additions (candidate branch)
+
+The `feat/enterprise-hardening-phase-2` candidate adds the following code and operator assets. These are not production sign-off:
+
+- [ ] Merge and verify the Redis/BullMQ reliability candidate first; it remains in open PR #1.
+- [ ] Verify the new `/health/live` and `/health/ready` probes in CI and on staging. Configure the host health check to use `/api/v1/health/ready`.
+- [ ] Confirm JSON request logs and `x-request-id` correlation in the hosted log service. Logs intentionally omit query strings, headers, bodies, cookies, tokens, and GPS coordinates.
+- [ ] Run the new responsive and keyboard-navigation Playwright checks at 320, 360, 375, 390, 768, 1024, and 1280 CSS pixels. These checks are not a substitute for a full WCAG 2.2 AA audit with assistive technology.
+- [ ] Configure Actions secrets `STAGING_API_URL` and `STAGING_CLIENT_URL`, then manually run `.github/workflows/staging-smoke.yml`.
+- [ ] Provision Atlas backup/PITR policy and complete a restore drill using `server/scripts/backup-restore-drill.sh` against a separate disposable target. Record actual RPO/RTO and verify restored application reads.
+- [ ] Configure a log/metrics/alerting provider and route test alerts to an on-call recipient. Structured request logs and readiness probes alone do not constitute full monitoring.
+- [ ] Configure Razorpay Test Mode credentials (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) in staging only.
+- [ ] Configure the Razorpay Test Mode webhook at `/api/v1/payments/webhook` for `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, and `refund.processed`.
+- [ ] Run a real test checkout and verify the matching order/payment in the Razorpay Test Dashboard.
+- [ ] Verify full refunds on customer cancellation and provider rejection, including duplicate webhook deliveries, pending refunds, failed refund retry, and late capture after cancellation.
+- [ ] Complete staging payment integration tests and verify gateway amount/currency against stored booking values before considering live mode.
+- [ ] Review the [Razorpay payment integration guide](payment-integration.md). Payment order creation, Checkout verification, signed webhook handling, and full-refund initiation are implemented on this candidate branch; actual sandbox transaction/webhook verification remains pending. Provider payouts and split settlements are intentionally not implemented.
+
+See [operations runbook](operations-runbook.md) for health probes, log hygiene, alert thresholds, staging verification, and backup/restore operations.

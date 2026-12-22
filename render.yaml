@@ -7,7 +7,7 @@ services:
     branch: main
     buildCommand: npm install
     startCommand: npm run start --workspace=server
-    healthCheckPath: /api/v1/health
+    healthCheckPath: /api/v1/health/ready
     autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
@@ -20,6 +20,8 @@ services:
         generateValue: true
       - key: JWT_ACCESS_EXPIRES_IN
         value: 15m
+      - key: REDIS_URL
+        sync: false
 
   - type: web
     name: service-booking-client-staging
@@ -27,7 +29,7 @@ services:
     region: singapore
     plan: free
     branch: main
-    buildCommand: npm install && npm run build --workspace=client
+    buildCommand: npm install --include=dev && npm run build --workspace=client
     startCommand: npm run start --workspace=client
     autoDeployTrigger: checksPass
     envVars:
