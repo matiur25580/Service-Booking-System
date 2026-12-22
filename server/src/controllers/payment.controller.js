@@ -158,7 +158,13 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
       return res.status(200).json({ success: true, duplicate: true });
     }
     if (current?.status === "processing") {
-      return res.status(200).json({ success: true, duplicate: true, processing: true });
+      res.set("Retry-After", "30");
+      return res.status(503).json({
+        success: false,
+        duplicate: true,
+        processing: true,
+        message: "This webhook event is already being processed. Retry delivery shortly."
+      });
     }
     return res.status(503).json({ success: false, message: "Webhook event could not be claimed; retry delivery." });
   }
