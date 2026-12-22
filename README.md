@@ -53,14 +53,14 @@ The product separates the customer-facing marketplace from provider operational 
 - Submit new services for administrative moderation.
 - Maintain service pricing and duration.
 - Publish weekly availability windows.
-- Review incoming bookings and perform permitted lifecycle transitions.
+- Review incoming bookings and perform permitted lifecycle transitions.\n- Submit business and credential details for admin verification; monitor approval, rejection, and expiry status.
 - Review and approve or decline customer reschedule requests without losing the original appointment reservation.
 - Start and stop GPS sharing for eligible active bookings.
 - Review booking activity and earnings summary surfaces where available in the UI.
 
 ### Admin and governance
 - Manage service categories and platform users.
-- Review and approve or reject provider service submissions.
+- Review and approve or reject provider service submissions.\n- Review provider credential metadata, approve/reject trust requests, and set verification validity periods with an audit trail.
 - Access dashboard summaries and audit-log records.
 - Enforce role-specific access at the API boundary.
 - Keep privileged admin account provisioning outside public registration.
