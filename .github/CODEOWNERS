@@ -1,0 +1,16 @@
+# Default repository ownership
+* @matiur25580
+
+# Security-sensitive backend and authentication boundaries
+/server/src/auth/ @matiur25580
+/server/src/controllers/ @matiur25580
+/server/src/middlewares/ @matiur25580
+/server/src/models/ @matiur25580
+/server/src/routes/ @matiur25580
+/server/src/utils/ @matiur25580
+/server/src/validators/ @matiur25580
+
+# CI, dependency automation, deployment and security policy
+/.github/ @matiur25580
+/SECURITY.md @matiur25580
+/render.yaml @matiur25580
