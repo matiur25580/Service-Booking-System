@@ -174,7 +174,8 @@ export default function MyBookingsPage() {
     const value = new Date(date);
     return new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
-\n  if (status !== "authenticated" || loading) {
+
+  if (status !== "authenticated" || loading) {
     return <main className="mx-auto max-w-4xl px-5 py-16 text-slate-600">Loading bookings…</main>;
   }
 
@@ -185,7 +186,8 @@ export default function MyBookingsPage() {
         <h1 className="mt-5 text-3xl font-bold text-slate-900">My bookings</h1>
         <p className="mt-2 text-slate-600">Review your booking history and track active services.</p>
         {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-        {paymentError && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{paymentError}</p>}\n        {rescheduleFeedback && <p role="status" className="mt-5 rounded-lg bg-indigo-50 p-4 text-sm text-indigo-700">{rescheduleFeedback}</p>}
+        {paymentError && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{paymentError}</p>}
+        {rescheduleFeedback && <p role="status" className="mt-5 rounded-lg bg-indigo-50 p-4 text-sm text-indigo-700">{rescheduleFeedback}</p>}
         {!bookings.length && !error && <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-slate-600">No bookings yet.</p>}
         <div className="mt-8 space-y-4">
           {bookings.map((booking) => (
