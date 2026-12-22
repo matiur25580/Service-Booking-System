@@ -20,6 +20,7 @@
 - [ ] Sensitive data is not exposed in responses, logs, screenshots, or fixtures.
 - [ ] Accessibility, responsive behavior, loading, empty, and error states were considered.
 - [ ] Documentation and environment examples are updated.
+- [ ] Required code-owner review and repository branch-protection checks are satisfied (when configured).
 
 ## Verification evidence
 
