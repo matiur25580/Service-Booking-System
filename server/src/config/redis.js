@@ -14,7 +14,13 @@ const attachRedisErrorLogging = (client, label) => {
 
 const waitForReady = (client) => new Promise((resolve, reject) => {
   if (client.status === "ready") return resolve();
+  const timer = setTimeout(() => {
+    cleanup();
+    reject(new Error("Redis Socket.IO adapter connection timed out."));
+  }, 10000);
+  timer.unref?.();
   const cleanup = () => {
+    clearTimeout(timer);
     client.off("ready", onReady);
     client.off("error", onError);
   };
@@ -97,8 +103,8 @@ export const createRedisRateLimitStore = (prefix, { force = false } = {}) => {
 export const closeRedisAdapterClients = async (clients) => {
   if (!clients) return;
   await Promise.allSettled([
-    clients.pubClient?.status !== "end" ? clients.pubClient.quit() : Promise.resolve(),
-    clients.subClient?.status !== "end" ? clients.subClient.quit() : Promise.resolve()
+    clients.pubClient && clients.pubClient.status !== "end" ? clients.pubClient.quit() : Promise.resolve(),
+    clients.subClient && clients.subClient.status !== "end" ? clients.subClient.quit() : Promise.resolve()
   ]);
 };
 
