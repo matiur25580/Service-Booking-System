@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "./AuthProvider";
 import { apiRequest } from "../../lib/api";
 
 export default function AdminMfaSettings({ user, accessToken }) {
+  const router = useRouter();
+  const { logout } = useAuth();
   const [enabled, setEnabled] = useState(Boolean(user?.adminMfaEnabled));
   const [setup, setSetup] = useState(null);
   const [password, setPassword] = useState("");
@@ -48,7 +52,9 @@ export default function AdminMfaSettings({ user, accessToken }) {
       setSetup(null);
       setPassword("");
       setCode("");
-      setMessage("Administrator MFA is enabled. Your next sign-in will require an authenticator code.");
+      setMessage("Administrator MFA is enabled. Sign in again to continue.");
+      await logout();
+      router.replace("/login");
     } catch (requestError) {
       setError(requestError.message);
     } finally {
