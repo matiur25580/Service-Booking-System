@@ -6,6 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import NotificationOutboxEvent from "../models/NotificationOutboxEvent.js";
 import { publishOutboxEvent } from "../queues/booking-notifications.js";
 import { createBookingCreatedPayload, createBookingStatusUpdatedPayload } from "../realtime/booking.events.js";
+import { createBookingInboxNotifications } from "../utils/booking-notifications.js";
 
 const SLOT_MS = 15 * 60 * 1000;
 const bookingPopulation = [
@@ -109,6 +110,9 @@ export const createBooking = asyncHandler(async (req, res) => {
           eventId: outboxEventId.toString()
         }
       }], { session });
+      await createBookingInboxNotifications({
+        booking, eventId: outboxEventId.toString(), type: "booking_created", session
+      });
       createdOutboxEvent = outboxEvent;
       createdBooking = booking;
     });
@@ -224,6 +228,10 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
           eventId: outboxEventId.toString()
         }
       }], { session });
+      await createBookingInboxNotifications({
+        booking, eventId: outboxEventId.toString(), type: "booking_status_updated",
+        actorId: req.user._id, session
+      });
       updatedOutboxEvent = outboxEvent;
       updatedBooking = booking;
     });
