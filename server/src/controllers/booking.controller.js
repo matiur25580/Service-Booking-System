@@ -7,6 +7,8 @@ import NotificationOutboxEvent from "../models/NotificationOutboxEvent.js";
 import { publishOutboxEvent } from "../queues/booking-notifications.js";
 import { createBookingCreatedPayload, createBookingStatusUpdatedPayload } from "../realtime/booking.events.js";
 import { createBookingInboxNotifications } from "../utils/booking-notifications.js";
+import Payment from "../models/Payment.js";
+import { refundBookingPaymentIfEligible } from "../services/payment.service.js";
 
 const SLOT_MS = 15 * 60 * 1000;
 const bookingPopulation = [
@@ -145,9 +147,18 @@ export const listMyBookings = asyncHandler(async (req, res) => {
     Booking.countDocuments(filter)
   ]);
 
+  const payments = await Payment.find({ booking: { $in: bookings.map((booking) => booking._id) } })
+    .select("booking status refundStatus amountPaise currency")
+    .lean();
+  const paymentByBooking = new Map(payments.map((payment) => [payment.booking.toString(), payment]));
+  const bookingsWithPayments = bookings.map((booking) => ({
+    ...booking,
+    payment: paymentByBooking.get(booking._id.toString()) || null
+  }));
+
   return res.status(200).json({
     success: true,
-    data: { bookings, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
+    data: { bookings: bookingsWithPayments, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
   });
 });
 
@@ -241,5 +252,24 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
 
   await updatedBooking.populate(bookingPopulation);
   await publishOutboxEvent(req.app.get("io"), updatedOutboxEvent._id);
-  return res.status(200).json({ success: true, message: "Booking status updated.", data: { booking: updatedBooking } });
+  let refund = null;
+  if (["cancelled", "rejected"].includes(status)) {
+    try {
+      refund = await refundBookingPaymentIfEligible(updatedBooking._id);
+    } catch (error) {
+      // Booking status is durable. The payment record remains refund_pending and
+      // an admin can retry with the same provider idempotency key.
+      console.error("Automatic booking refund requires reconciliation:", {
+        bookingId: updatedBooking._id.toString(), message: error.message
+      });
+      refund = { pending: true };
+    }
+  }
+  return res.status(200).json({
+    success: true,
+    message: status === "cancelled" || status === "rejected"
+      ? "Booking status updated. Any captured payment is being fully refunded."
+      : "Booking status updated.",
+    data: { booking: updatedBooking, refund }
+  });
 });
