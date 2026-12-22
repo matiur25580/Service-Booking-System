@@ -27,7 +27,13 @@ const publicUser = (user) => ({
   id: user._id,
   name: user.name,
   email: user.email,
-  role: user.role
+  role: user.role,
+  ...(user.role === "provider" ? {
+    providerVerificationStatus: user.providerVerificationStatus || "not_submitted",
+    isProviderVerified: user.providerVerificationStatus === "approved"
+      && user.providerVerificationExpiresAt
+      && user.providerVerificationExpiresAt > new Date()
+  } : {})
 });
 
 const issueSession = async (user, req) => {
@@ -45,17 +51,13 @@ const issueSession = async (user, req) => {
 
 export const register = asyncHandler(async (req, res) => {
   const { name, email, password, role = "customer" } = req.validated.body;
-
   const existingUser = await User.exists({ email });
   if (existingUser) {
     return res.status(409).json({ success: false, message: "An account with this email already exists." });
   }
-
-  // Public registration intentionally cannot assign the admin role.
   const user = await User.create({ name, email, password, role });
   const { refreshToken, accessToken } = await issueSession(user, req);
   res.cookie("refreshToken", refreshToken, cookieOptions());
-
   return res.status(201).json({
     success: true,
     message: "Account created successfully.",
@@ -66,18 +68,14 @@ export const register = asyncHandler(async (req, res) => {
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.validated.body;
   const user = await User.findOne({ email }).select("+password");
-
   if (!user || !(await user.comparePassword(password))) {
     return res.status(401).json({ success: false, message: "Invalid email or password." });
   }
-
   if (!user.isActive) {
     return res.status(403).json({ success: false, message: "This account is inactive." });
   }
-
   const { refreshToken, accessToken } = await issueSession(user, req);
   res.cookie("refreshToken", refreshToken, cookieOptions());
-
   return res.status(200).json({
     success: true,
     message: "Login successful.",
@@ -90,28 +88,23 @@ export const refresh = asyncHandler(async (req, res) => {
   if (!currentToken) {
     return res.status(401).json({ success: false, message: "Refresh token is missing." });
   }
-
   const now = new Date();
   const currentSession = await RefreshSession.findOneAndUpdate(
     { tokenHash: hashRefreshToken(currentToken), revokedAt: null, expiresAt: { $gt: now } },
     { $set: { revokedAt: now } },
     { new: false }
   );
-
   if (!currentSession) {
     clearRefreshCookie(res);
     return res.status(401).json({ success: false, message: "Refresh token is invalid or expired. Please log in again." });
   }
-
-  const user = await User.findById(currentSession.user).select("_id name email role isActive");
+  const user = await User.findById(currentSession.user).select("_id name email role isActive providerVerificationStatus providerVerificationExpiresAt");
   if (!user || !user.isActive) {
     clearRefreshCookie(res);
     return res.status(401).json({ success: false, message: "Account is unavailable." });
   }
-
   const { refreshToken, accessToken } = await issueSession(user, req);
   res.cookie("refreshToken", refreshToken, cookieOptions());
-
   return res.status(200).json({
     success: true,
     data: { user: publicUser(user), accessToken }
@@ -120,14 +113,12 @@ export const refresh = asyncHandler(async (req, res) => {
 
 export const logout = asyncHandler(async (req, res) => {
   const currentToken = req.cookies?.refreshToken;
-
   if (currentToken) {
     await RefreshSession.updateOne(
       { tokenHash: hashRefreshToken(currentToken), revokedAt: null },
       { $set: { revokedAt: new Date() } }
     );
   }
-
   clearRefreshCookie(res);
   return res.status(200).json({ success: true, message: "Logged out successfully." });
 });
