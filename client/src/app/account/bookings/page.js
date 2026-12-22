@@ -9,7 +9,6 @@ import { apiRequest } from "../../../lib/api";
 import BookingReviewForm from "../../../components/reviews/BookingReviewForm";
 
 const ACTIVE_TRACKING = ["on_the_way", "in_progress"];
-const TERMINAL_BOOKINGS = ["cancelled", "rejected", "completed"];
 
 function loadRazorpayCheckout() {
   return new Promise((resolve) => {
@@ -59,6 +58,7 @@ export default function MyBookingsPage() {
       const { keyId, order } = result.data;
 
       await new Promise((resolve, reject) => {
+        let paymentHandled = false;
         const checkout = new window.Razorpay({
           key: keyId,
           amount: order.amount,
@@ -73,6 +73,7 @@ export default function MyBookingsPage() {
           notes: { bookingId: booking._id },
           theme: { color: "#4f46e5" },
           handler: async (response) => {
+            paymentHandled = true;
             try {
               await apiRequest("/payments/verify", {
                 method: "POST",
@@ -84,9 +85,10 @@ export default function MyBookingsPage() {
               reject(error);
             }
           },
-          modal: { ondismiss: () => resolve() }
+          modal: { ondismiss: () => { if (!paymentHandled) resolve(); } }
         });
         checkout.on("payment.failed", (response) => {
+          paymentHandled = true;
           reject(new Error(response.error?.description || "Payment was not completed."));
         });
         checkout.open();
@@ -142,8 +144,11 @@ export default function MyBookingsPage() {
                   {booking.payment?.status === "authorized" && (
                     <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Payment authorised — awaiting capture</span>
                   )}
-                  {!TERMINAL_BOOKINGS.includes(booking.status)
-                    && !["captured", "authorized", "refund_pending", "refunded"].includes(booking.payment?.status)
+                  {booking.payment?.status === "order_creation_unknown" && (
+                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Payment order needs support reconciliation</span>
+                  )}
+                  {["pending", "confirmed"].includes(booking.status)
+                    && !["captured", "authorized", "refund_pending", "refunded", "order_creation_unknown"].includes(booking.payment?.status)
                     && (
                       <button
                         type="button"
