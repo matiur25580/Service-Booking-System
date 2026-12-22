@@ -5,10 +5,12 @@ import app from "./app.js";
 import { connectDatabase } from "./config/db.js";
 import { connectRedis, closeRedis } from "./config/redis.js";
 import { initializeSocketServer } from "./realtime/socket.js";
+import { startBookingNotificationQueue, closeBookingNotificationQueue } from "./queues/booking-notifications.js";
 
 const PORT = Number(process.env.PORT) || 5000;
 
 let server;
+let notificationQueue;
 
 const startServer = async () => {
   try {
@@ -19,6 +21,7 @@ const startServer = async () => {
     const io = initializeSocketServer(server, redisConnections);
     app.set("io", io);
     app.set("redisConnections", redisConnections);
+    notificationQueue = await startBookingNotificationQueue(io);
 
     server.listen(PORT, () => {
       console.log(`API server listening on port ${PORT}`);
@@ -46,6 +49,7 @@ const shutdown = async (signal) => {
     }
   }
 
+  await closeBookingNotificationQueue();
   await closeRedis();
   await mongoose.connection.close();
   process.exit(0);
