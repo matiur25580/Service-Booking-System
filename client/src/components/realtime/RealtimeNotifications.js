@@ -20,10 +20,14 @@ export default function RealtimeNotifications({ children }) {
   useEffect(() => subscribeToRealtimeSession(setAccessToken), []);
 
   useEffect(() => {
+    const onPreferencesUpdated = (event) => {
+      setShowRealtimeBookingToasts(event.detail?.realtimeBookingToasts !== false);
+    };
+    window.addEventListener("notification-preferences-updated", onPreferencesUpdated);
     if (!accessToken) {
       setConnectionState("disconnected");
       setShowRealtimeBookingToasts(true);
-      return undefined;
+      return () => window.removeEventListener("notification-preferences-updated", onPreferencesUpdated);
     }
 
     let active = true;
@@ -34,7 +38,10 @@ export default function RealtimeNotifications({ children }) {
       .catch(() => {
         if (active) setShowRealtimeBookingToasts(true);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.removeEventListener("notification-preferences-updated", onPreferencesUpdated);
+    };
   }, [accessToken]);
 
   useEffect(() => {
