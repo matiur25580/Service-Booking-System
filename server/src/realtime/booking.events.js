@@ -22,20 +22,27 @@ const toBookingPayload = (booking) => ({
   updatedAt: booking.updatedAt
 });
 
+export const createBookingCreatedPayload = (booking) => ({
+  event: "booking.created",
+  booking: toBookingPayload(booking)
+});
+
+export const createBookingStatusUpdatedPayload = (booking, changedBy) => ({
+  event: "booking.status_updated",
+  changedBy: changedBy.toString(),
+  booking: toBookingPayload(booking)
+});
+
 export const emitBookingCreated = (io, booking) => {
   if (!io) return;
-  const payload = { event: "booking.created", booking: toBookingPayload(booking) };
+  const payload = createBookingCreatedPayload(booking);
   io.to(getUserRoom(booking.provider._id)).emit("booking:created", payload);
   io.to(getUserRoom(booking.customer._id)).emit("booking:created", payload);
 };
 
 export const emitBookingStatusUpdated = (io, booking, changedBy) => {
   if (!io) return;
-  const payload = {
-    event: "booking.status_updated",
-    changedBy: changedBy.toString(),
-    booking: toBookingPayload(booking)
-  };
+  const payload = createBookingStatusUpdatedPayload(booking, changedBy);
   io.to(getUserRoom(booking.provider._id)).emit("booking:status_updated", payload);
   io.to(getUserRoom(booking.customer._id)).emit("booking:status_updated", payload);
 };
