@@ -24,6 +24,10 @@ Configure a GitHub ruleset or branch protection rule for `main` with:
 
 Do not enable a required check until its exact check name has appeared on a successful run; otherwise GitHub may leave pull requests permanently blocked.
 
+## Dependency security
+
+The CI workflow runs an npm audit gate and fails on high- or critical-severity advisories in the resolved dependency tree. See [dependency security checks](dependency-security.md) for triage and limitations. The repository currently has no committed npm lockfile, so the audit is not a reproducible lockfile-pinned dependency check.
+
 ## Pull-request evidence
 
 The PR template asks contributors to document authorization, validation, transaction/idempotency invariants, sensitive-data handling, tests, staging evidence, rollout risk, and rollback. Reviewers should treat unchecked items as questions to resolve, not as proof that a control is satisfied.
