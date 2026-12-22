@@ -45,6 +45,16 @@ export function AuthProvider({ children }) {
       method: "POST",
       body: JSON.stringify(credentials)
     });
+    if (result.mfaRequired) return result;
+    applySession(result.data);
+    return { user: result.data.user };
+  }, [applySession]);
+
+  const verifyAdminMfa = useCallback(async ({ challengeToken, code }) => {
+    const result = await apiRequest("/auth/admin/mfa/verify", {
+      method: "POST",
+      body: JSON.stringify({ challengeToken, code })
+    });
     applySession(result.data);
     return result.data.user;
   }, [applySession]);
@@ -72,10 +82,11 @@ export function AuthProvider({ children }) {
     status,
     isAuthenticated: status === "authenticated",
     login,
+    verifyAdminMfa,
     register,
     logout,
     refreshSession
-  }), [user, accessToken, status, login, register, logout, refreshSession]);
+  }), [user, accessToken, status, login, verifyAdminMfa, register, logout, refreshSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
