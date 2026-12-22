@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "test:staging": "node scripts/staging-smoke-test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
