@@ -1,8 +1,13 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { isRedisConfigured, isRedisReady } from "../config/redis.js";
+import { metricsAccess, renderPrometheusMetrics } from "../observability/metrics.js";
 
 const router = Router();
+
+router.get("/metrics", metricsAccess, (req, res) => {
+  res.type("text/plain; version=0.0.4; charset=utf-8").send(renderPrometheusMetrics());
+});
 
 router.get("/live", (req, res) => {
   res.status(200).json({
