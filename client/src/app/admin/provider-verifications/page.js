@@ -41,7 +41,10 @@ export default function AdminProviderVerificationsPage() {
       note = window.prompt("Provide a clear reason for rejection (at least 5 characters):") || "";
       if (note.trim().length < 5) return;
     } else {
-      const defaultDate = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+      const oneYear = Date.now() + 365 * 86400000;
+      const credentialExpiries = record.credentials.map((item) => item.expiresAt).filter(Boolean).map((item) => new Date(item).getTime());
+      const defaultValidity = credentialExpiries.length ? Math.min(oneYear, ...credentialExpiries) : oneYear;
+      const defaultDate = new Date(defaultValidity).toISOString().slice(0, 10);
       const date = window.prompt("Verification valid until (YYYY-MM-DD):", defaultDate);
       if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
       validUntil = new Date(date + "T23:59:59.000Z").toISOString();
