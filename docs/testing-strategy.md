@@ -103,7 +103,7 @@ The test suite uses WebSocket transport and an ephemeral HTTP server. It does no
 
 ## Redis distributed integration tests
 
-The Redis integration suite is enabled when CI or a developer environment supplies `REDIS_URL`. It starts two independent Express applications with the same Redis rate-limit namespace and verifies that their request counters are shared. It also starts two independent authenticated Socket.IO servers with separate Redis publisher/subscriber connections and verifies that a private user-room event emitted by the second server reaches a client connected to the first server. A BullMQ integration journey persists an outbox event, queues it on one API node, and verifies delivery to a socket connected to another node plus the durable delivered state in MongoDB. Exhausted retries are retained as `dead_letter` outbox records for operational review.
+The Redis integration suite is enabled when CI or a developer environment supplies `REDIS_URL`. It starts two independent Express applications with the same Redis rate-limit namespace and verifies that their request counters are shared. It also starts two independent authenticated Socket.IO servers with separate Redis publisher/subscriber connections and verifies that a private user-room event emitted by the second server reaches a client connected to the first server. A BullMQ integration journey persists an outbox event, queues it on one API node, and verifies delivery to a socket connected to another node plus the durable outbox state in MongoDB. This verifies server-side event publication, not acknowledgement by a recipient device. Exhausted retries are retained as `dead_letter` outbox records for operational review.
 
 Run with a reachable Redis instance:
 
