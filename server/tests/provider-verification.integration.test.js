@@ -93,7 +93,7 @@ describe("Provider verification API integration", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ decision: "approve" }).expect(400);
 
-    const validUntil = new Date(Date.now() + 365 * 86400000);
+    const validUntil = new Date(Date.now() + 120 * 86400000);
     await request(app).patch(`/api/v1/admin/provider-verifications/${verificationId}/review`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ decision: "approve", note: "Registry details checked.", validUntil: validUntil.toISOString() })
