@@ -37,6 +37,9 @@ const startServer = async () => {
 const shutdown = async (signal) => {
   console.log(`${signal} received. Shutting down gracefully...`);
 
+  // Stop accepting and drain notification jobs while Socket.IO and Redis are still available.
+  await closeBookingNotificationQueue();
+
   if (server) {
     const io = app.get("io");
     if (io) {
@@ -48,7 +51,6 @@ const shutdown = async (signal) => {
     }
   }
 
-  await closeBookingNotificationQueue();
   await closeRedis();
   await mongoose.connection.close();
   process.exit(0);
