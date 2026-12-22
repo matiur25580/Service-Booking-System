@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import mongoose from "mongoose";
+import { createHmac } from "node:crypto";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import request from "supertest";
 
@@ -351,6 +352,135 @@ describe("Service Booking API integration", () => {
       .get(`/api/v1/bookings/${trackingBooking._id}/location`)
       .set("Authorization", `Bearer ${customerToken}`)
       .expect(404);
+  });
+
+
+  it("creates a server-priced Razorpay order, verifies capture, and fully refunds a cancelled booking", async () => {
+    const slotMs = 15 * 60 * 1000;
+    const startAt = new Date(Math.ceil((Date.now() + 5 * 60 * 60 * 1000) / slotMs) * slotMs);
+    await request(app)
+      .post("/api/v1/availability")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({
+        serviceId,
+        startAt: startAt.toISOString(),
+        endAt: new Date(startAt.getTime() + 30 * 60 * 1000).toISOString()
+      })
+      .expect(201);
+
+    const bookingResponse = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ serviceId, startAt: startAt.toISOString() })
+      .expect(201);
+    const bookingId = bookingResponse.body.data.booking._id;
+
+    const previous = {
+      keyId: process.env.RAZORPAY_KEY_ID,
+      keySecret: process.env.RAZORPAY_KEY_SECRET,
+      webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET
+    };
+    process.env.RAZORPAY_KEY_ID = "rzp_test_integration_key";
+    process.env.RAZORPAY_KEY_SECRET = "integration_key_secret";
+    process.env.RAZORPAY_WEBHOOK_SECRET = "integration_webhook_secret";
+
+    const orderId = "order_test_integration_123";
+    const paymentId = "pay_test_integration_123";
+    const refundId = "rfnd_test_integration_123";
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async (url, options = {}) => {
+      if (String(url).endsWith("/orders") && options.method === "POST") {
+        const body = JSON.parse(options.body);
+        expect(body.amount).toBe(85000);
+        expect(body.currency).toBe("INR");
+        return new Response(JSON.stringify({ id: orderId, amount: body.amount, currency: body.currency }), {
+          status: 200, headers: { "Content-Type": "application/json" }
+        });
+      }
+      if (String(url).endsWith(`/payments/${paymentId}`) && (!options.method || options.method === "GET")) {
+        return new Response(JSON.stringify({
+          id: paymentId, order_id: orderId, amount: 85000, currency: "INR", status: "captured", method: "upi"
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (String(url).endsWith(`/payments/${paymentId}/refund`) && options.method === "POST") {
+        const body = JSON.parse(options.body);
+        expect(body.amount).toBe(85000);
+        expect(options.headers["X-Refund-Idempotency"]).toBeTruthy();
+        return new Response(JSON.stringify({
+          id: refundId, payment_id: paymentId, amount: body.amount, status: "pending"
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      throw new Error(`Unexpected Razorpay test request: ${url}`);
+    });
+
+    try {
+      const orderResponse = await request(app)
+        .post(`/api/v1/payments/bookings/${bookingId}/order`)
+        .set("Authorization", `Bearer ${customerToken}`)
+        .expect(200);
+      expect(orderResponse.body.data.order).toMatchObject({
+        id: orderId, amount: 85000, currency: "INR"
+      });
+
+      const { createPaymentSignature } = await import("../src/utils/razorpay-signatures.js");
+      await request(app)
+        .post("/api/v1/payments/verify")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({
+          razorpay_order_id: orderId,
+          razorpay_payment_id: paymentId,
+          razorpay_signature: createPaymentSignature(orderId, paymentId, process.env.RAZORPAY_KEY_SECRET)
+        })
+        .expect(200)
+        .then((response) => expect(response.body.data.payment.status).toBe("captured"));
+
+      await request(app)
+        .patch(`/api/v1/bookings/${bookingId}/status`)
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({ status: "cancelled", note: "Integration test cancellation." })
+        .expect(200);
+
+      const rawBody = JSON.stringify({
+        event: "refund.processed",
+        payload: { refund: { entity: { id: refundId, payment_id: paymentId, status: "processed" } } }
+      });
+      const webhookSignature = createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
+        .update(Buffer.from(rawBody))
+        .digest("hex");
+
+      await request(app)
+        .post("/api/v1/payments/webhook")
+        .set("Content-Type", "application/json")
+        .set("x-razorpay-event-id", "evt_test_refund_processed_123")
+        .set("x-razorpay-signature", webhookSignature)
+        .send(rawBody)
+        .expect(200);
+
+      await request(app)
+        .get(`/api/v1/payments/bookings/${bookingId}`)
+        .set("Authorization", `Bearer ${customerToken}`)
+        .expect(200)
+        .then((response) => {
+          expect(response.body.data.payment.status).toBe("refunded");
+          expect(response.body.data.payment.refundStatus).toBe("processed");
+        });
+
+      await request(app)
+        .post("/api/v1/payments/webhook")
+        .set("Content-Type", "application/json")
+        .set("x-razorpay-event-id", "evt_test_refund_processed_123")
+        .set("x-razorpay-signature", webhookSignature)
+        .send(rawBody)
+        .expect(200)
+        .then((response) => expect(response.body.duplicate).toBe(true));
+    } finally {
+      fetchMock.mockRestore();
+      if (previous.keyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+      else process.env.RAZORPAY_KEY_ID = previous.keyId;
+      if (previous.keySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+      else process.env.RAZORPAY_KEY_SECRET = previous.keySecret;
+      if (previous.webhookSecret === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
+      else process.env.RAZORPAY_WEBHOOK_SECRET = previous.webhookSecret;
+    }
   });
 
 });
