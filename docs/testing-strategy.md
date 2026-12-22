@@ -99,3 +99,16 @@ The test suite uses WebSocket transport and an ephemeral HTTP server. It does no
 ## Staging smoke tests
 
 `npm run test:staging` runs `server/scripts/staging-smoke-test.js` against explicitly supplied `STAGING_API_URL` and `STAGING_CLIENT_URL`. It checks the public health response, MongoDB connectivity, credentialed CORS for the intended frontend, and that an untrusted origin receives no CORS grant. It is a deployment smoke check, not a substitute for authenticated booking journeys or browser E2E tests.
+
+
+## Redis distributed integration tests
+
+The Redis integration suite is enabled when CI or a developer environment supplies `REDIS_URL`. It starts two independent Express applications with the same Redis rate-limit namespace and verifies that their request counters are shared. It also starts two independent authenticated Socket.IO servers with separate Redis publisher/subscriber connections and verifies that a private user-room event emitted by the second server reaches a client connected to the first server.
+
+Run with a reachable Redis instance:
+
+```bash
+REDIS_URL=redis://127.0.0.1:6379 npm test --workspace=server -- --runInBand redis.integration.test.js
+```
+
+The test uses an ephemeral MongoDB replica set for the Socket.IO authentication lookup. It does not validate Redis failover, network partitions, TLS/ACL configuration, hosted Redis latency, or production load. Ordinary Jest tests deliberately retain process-local rate-limit stores unless they explicitly opt into the Redis integration helper.
