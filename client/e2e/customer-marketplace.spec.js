@@ -160,7 +160,7 @@ test("booking conflict is shown and the customer can retry after availability re
 
   await page.getByRole("button", { name: /10:00/ }).click();
   await page.getByRole("button", { name: "Request booking" }).click();
-  await expect(page.getByRole("alert")).toContainText("selected time is no longer available");
+  await expect(page.getByRole("alert").filter({ hasText: /selected time is no longer available/i })).toBeVisible();
 
   await page.getByRole("button", { name: /10:00/ }).click();
   await page.getByRole("button", { name: "Request booking" }).click();
