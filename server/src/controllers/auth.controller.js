@@ -38,6 +38,7 @@ const publicUser = (user) => ({
   name: user.name,
   email: user.email,
   role: user.role,
+  ...(user.role === "admin" ? { adminMfaEnabled: Boolean(user.adminMfaEnabledAt) } : {}),
   ...(user.role === "provider" ? {
     providerVerificationStatus: user.providerVerificationStatus || "not_submitted",
     isProviderVerified: user.providerVerificationStatus === "approved"
