@@ -73,11 +73,9 @@ STAGING_API_URL=https://your-api-host.example STAGING_CLIENT_URL=https://your-fr
 The script verifies the API health payload, MongoDB connectivity, the configured frontend CORS origin with credentials, and rejection of an untrusted origin. It does not create data or authenticate as a user. Replace the example hostnames with the actual staging origins; do not commit secrets or real environment values.
 
 
-## Enterprise hardening additions (candidate branch)
+## Enterprise hardening and payment release gates
 
-The `feat/enterprise-hardening-phase-2` candidate adds the following code and operator assets. These are not production sign-off:
-
-- [ ] Merge and verify the Redis/BullMQ reliability candidate first; it remains in open PR #1.
+Redis/BullMQ reliability, health probes, request logging, payment integration, and operational assets are merged into `main`. The following checks remain release gates and are not production sign-off:
 - [ ] Verify the new `/health/live` and `/health/ready` probes in CI and on staging. Configure the host health check to use `/api/v1/health/ready`.
 - [ ] Confirm JSON request logs and `x-request-id` correlation in the hosted log service. Logs intentionally omit query strings, headers, bodies, cookies, tokens, and GPS coordinates.
 - [ ] Run the new responsive and keyboard-navigation Playwright checks at 320, 360, 375, 390, 768, 1024, and 1280 CSS pixels. These checks are not a substitute for a full WCAG 2.2 AA audit with assistive technology.
