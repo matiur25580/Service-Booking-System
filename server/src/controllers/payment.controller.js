@@ -1,4 +1,3 @@
-import { createHmac } from "node:crypto";
 import Booking from "../models/Booking.js";
 import Payment from "../models/Payment.js";
 import RazorpayWebhookEvent from "../models/RazorpayWebhookEvent.js";
@@ -116,6 +115,14 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
       const entity = payload.payload?.payment?.entity;
       if (!entity?.order_id || !entity?.id) throw new Error("Captured payment entity is missing.");
       await reconcileCapturedPayment(entity.order_id, entity);
+    } else if (payload.event === "payment.authorized") {
+      const entity = payload.payload?.payment?.entity;
+      if (entity?.order_id) {
+        await Payment.updateOne(
+          { razorpayOrderId: entity.order_id, status: "created" },
+          { $set: { status: "authorized", razorpayPaymentId: entity.id || null } }
+        );
+      }
     } else if (payload.event === "payment.failed") {
       const entity = payload.payload?.payment?.entity;
       if (entity?.order_id) {
