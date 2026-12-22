@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
+import { requestContext } from "./middlewares/request-context.js";
 import healthRoutes from "./routes/health.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
@@ -17,6 +18,7 @@ import { errorHandler } from "./middlewares/errorHandler.js";
 
 const app = express();
 
+app.use(requestContext);
 app.use(helmet());
 app.use(cors({
   origin: process.env.CLIENT_URL || "http://localhost:3000",
@@ -25,12 +27,27 @@ app.use(cors({
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+
+// Production logs are structured and deliberately exclude query strings, headers,
+// request bodies, cookies, tokens, and provider coordinates.
+app.use(morgan((tokens, req, res) => {
+  const entry = {
+    level: Number(tokens.status(req, res)) >= 500 ? "error" : "info",
+    event: "http.request",
+    requestId: req.id,
+    method: tokens.method(req, res),
+    path: req.path,
+    status: Number(tokens.status(req, res)),
+    durationMs: Number(tokens["response-time"](req, res))
+  };
+  return process.env.NODE_ENV === "production" ? JSON.stringify(entry) : morgan.dev;
+}));
 
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "Welcome to the Service Booking API."
+    message: "Welcome to the Service Booking API.",
+    requestId: req.id
   });
 });
 
