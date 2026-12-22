@@ -56,6 +56,28 @@ try {
   fail(`Health request failed: ${error.message}`);
 }
 
+for (const [label, path] of [
+  ["liveness", "/api/v1/health/live"],
+  ["readiness", "/api/v1/health/ready"]
+]) {
+  try {
+    const response = await fetch(`${apiOrigin}${path}`, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10000)
+    });
+    const body = await response.json();
+    if (!response.ok || body?.success !== true) {
+      fail(`${label} probe failed with HTTP ${response.status}.`);
+    } else if (label === "readiness" && body?.data?.status !== "ready") {
+      fail("Readiness probe did not report ready.");
+    } else {
+      pass(`${label} probe passed.`);
+    }
+  } catch (error) {
+    fail(`${label} probe failed: ${error.message}`);
+  }
+}
+
 try {
   const response = await fetch(healthUrl, {
     method: "OPTIONS",
