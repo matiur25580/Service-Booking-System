@@ -59,7 +59,6 @@ export default function NotificationsPage() {
       window.dispatchEvent(new CustomEvent("notification-preferences-updated", {
         detail: result.data.preferences
       }));
-      window.dispatchEvent(new CustomEvent("notification-preferences-updated", { detail: result.data.preferences }));
     } catch (requestError) {
       setError(requestError.message || "Unable to save notification preferences.");
     } finally {
