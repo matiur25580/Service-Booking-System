@@ -189,3 +189,8 @@ Implementation is committed for these phases. Runtime verification remains depen
 - Install browsers with `npx playwright install chromium`, then run `npm run test:e2e --workspace=client`.
 - GitHub Actions installs Chromium and runs the browser suite after the backend Jest suite and frontend production build.
 - These tests verify the customer marketplace UI journey; provider/admin browser coverage, real Socket.IO delivery, and staging smoke tests remain outstanding.
+
+
+## Realtime integration verification
+
+The backend test suite includes real Socket.IO client/server integration coverage for authenticated WebSocket handshakes, rejected and expired credentials, private user-room membership, participant-only booking events, customer-only provider-location events, and disconnect cleanup. These tests run locally and in CI; they do not replace multi-instance Redis-adapter verification or a hosted staging smoke test.
