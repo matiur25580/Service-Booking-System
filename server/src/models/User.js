@@ -24,6 +24,12 @@ const userSchema = new mongoose.Schema({
     type: notificationPreferencesSchema,
     default: () => ({})
   },
+  adminMfaSecretEncrypted: { type: String, select: false, default: null },
+  adminMfaPendingSecretEncrypted: { type: String, select: false, default: null },
+  adminMfaPendingExpiresAt: { type: Date, default: null },
+  adminMfaEnabledAt: { type: Date, default: null },
+  adminMfaLastUsedStep: { type: Number, default: -1 },
+  adminMfaChallengeHash: { type: String, select: false, default: null },
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
