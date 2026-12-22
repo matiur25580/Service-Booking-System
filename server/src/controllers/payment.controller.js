@@ -45,13 +45,15 @@ export const verifyCheckoutPayment = asyncHandler(async (req, res) => {
   if (gatewayPayment.status === "captured") {
     await reconcileCapturedPayment(payment.razorpayOrderId, gatewayPayment);
   } else if (gatewayPayment.status === "authorized") {
-    payment.razorpayPaymentId = paymentId;
-    payment.status = "authorized";
-    await payment.save();
+    await Payment.updateOne(
+      { _id: payment._id, status: { $in: ["created", "authorized"] } },
+      { $set: { razorpayPaymentId: paymentId, status: "authorized" } }
+    );
   } else if (gatewayPayment.status === "failed") {
-    payment.razorpayPaymentId = paymentId;
-    payment.status = "failed";
-    await payment.save();
+    await Payment.updateOne(
+      { _id: payment._id, status: { $in: ["created", "authorized"] } },
+      { $set: { razorpayPaymentId: paymentId, status: "failed" } }
+    );
   }
 
   const latest = await Payment.findById(payment._id).select("status refundStatus amountPaise currency");
@@ -138,11 +140,17 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
       if (refund?.id) {
         const payment = await Payment.findOne({ razorpayPaymentId: refund.payment_id });
         if (payment) {
-          payment.refundId = refund.id;
-          payment.refundStatus = refund.status === "processed" ? "processed" : refund.status === "failed" ? "failed" : "pending";
-          payment.status = refund.status === "processed" ? "refunded" : "refund_pending";
-          payment.refundedAt = refund.status === "processed" ? new Date() : payment.refundedAt;
-          await payment.save();
+          await Payment.updateOne(
+            { _id: payment._id, status: { $ne: "refunded" } },
+            {
+              $set: {
+                refundId: refund.id,
+                refundStatus: refund.status === "processed" ? "processed" : refund.status === "failed" ? "failed" : "pending",
+                status: refund.status === "processed" ? "refunded" : "refund_pending",
+                ...(refund.status === "processed" ? { refundedAt: new Date() } : {})
+              }
+            }
+          );
         }
       }
     }
