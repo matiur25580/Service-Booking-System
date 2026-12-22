@@ -43,7 +43,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Test login, refresh restoration, logout, and protected navigation in a real browser.
 - [ ] Test provider location permission denial, sharing, stopping, reconnecting, and stale-location handling.
 - [ ] Verify Socket.IO rooms only deliver private booking events to the intended customer/provider.
-- [x] Verify authenticated Socket.IO handshakes, token expiry disconnect, private room membership, participant-only booking events, customer-only location events, and disconnect cleanup in the real local integration suite.\n- [ ] Verify multi-instance event delivery after configuring a shared Socket.IO adapter (for example, Redis) in staging.
+- [ ] Run and verify the real Socket.IO integration suite: authenticated handshakes, token expiry disconnect, private room membership, participant-only booking events, customer-only location events, and disconnect cleanup.\n- [ ] Verify multi-instance event delivery after configuring a shared Socket.IO adapter (for example, Redis) in staging.
 - [ ] Confirm map tiles and geolocation work over HTTPS.
 
 ## Release and observability
