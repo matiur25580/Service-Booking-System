@@ -5,7 +5,7 @@ import { razorpayRequest } from "../config/razorpay.js";
 
 const toPaise = (rupees) => {
   const amount = Number(rupees);
-  if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(Math.round(amount * 100))) {
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(Math.round(amount * 100)) || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) {
     const error = new Error("This booking has an invalid payment amount.");
     error.statusCode = 400;
     throw error;
@@ -20,7 +20,7 @@ export const createBookingPaymentOrder = async ({ bookingId, customerId }) => {
     error.statusCode = 404;
     throw error;
   }
-  if (["cancelled", "rejected", "completed"].includes(booking.status)) {
+  if (!["pending", "confirmed"].includes(booking.status)) {
     const error = new Error("Payment is not available for this booking.");
     error.statusCode = 409;
     throw error;
@@ -46,14 +46,32 @@ export const createBookingPaymentOrder = async ({ bookingId, customerId }) => {
   }
 
   const receipt = `sb_${booking._id.toString().slice(-12)}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
-  payment = await Payment.create({
-    booking: booking._id,
-    customer: customerId,
-    amountPaise,
-    currency: "INR",
-    receipt,
-    status: "creating"
-  });
+  try {
+    payment = await Payment.create({
+      booking: booking._id,
+      customer: customerId,
+      amountPaise,
+      currency: "INR",
+      receipt,
+      status: "creating"
+    });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const concurrentPayment = await Payment.findOne({ booking: booking._id });
+    if (concurrentPayment?.razorpayOrderId) {
+      return {
+        payment: concurrentPayment,
+        order: {
+          id: concurrentPayment.razorpayOrderId,
+          amount: concurrentPayment.amountPaise,
+          currency: concurrentPayment.currency
+        }
+      };
+    }
+    const conflict = new Error("A payment order is already being created. Please retry shortly.");
+    conflict.statusCode = 409;
+    throw conflict;
+  }
 
   try {
     const order = await razorpayRequest("/orders", {
