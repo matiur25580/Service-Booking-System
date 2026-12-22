@@ -12,6 +12,14 @@ export const notificationListSchema = z.object({
   })
 });
 
+export const notificationPreferencesUpdateSchema = z.object({
+  body: z.object({
+    realtimeBookingToasts: z.boolean()
+  }),
+  params: z.object({}),
+  query: z.object({})
+});
+
 export const notificationIdSchema = z.object({
   body: z.object({}),
   params: z.object({ id: objectId }),

@@ -16,6 +16,8 @@ export default function NotificationsPage() {
   const { accessToken, status } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [preferences, setPreferences] = useState({ realtimeBookingToasts: true });
+  const [preferencesSaving, setPreferencesSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -25,9 +27,13 @@ export default function NotificationsPage() {
     setLoading(true);
     setError("");
     try {
-      const result = await apiRequest("/notifications?limit=50", { token: accessToken });
-      setNotifications(result.data.notifications);
-      setUnreadCount(result.data.unreadCount);
+      const [inboxResult, preferenceResult] = await Promise.all([
+        apiRequest("/notifications?limit=50", { token: accessToken }),
+        apiRequest("/notifications/preferences", { token: accessToken })
+      ]);
+      setNotifications(inboxResult.data.notifications);
+      setUnreadCount(inboxResult.data.unreadCount);
+      setPreferences(preferenceResult.data.preferences);
     } catch (requestError) {
       setError(requestError.message || "Unable to load notifications.");
     } finally {
@@ -39,6 +45,26 @@ export default function NotificationsPage() {
     if (status === "unauthenticated") router.replace("/login");
     if (status === "authenticated") loadNotifications();
   }, [status, router, loadNotifications]);
+
+  const updatePreferences = async (realtimeBookingToasts) => {
+    setPreferencesSaving(true);
+    setError("");
+    try {
+      const result = await apiRequest("/notifications/preferences", {
+        method: "PATCH",
+        token: accessToken,
+        body: JSON.stringify({ realtimeBookingToasts })
+      });
+      setPreferences(result.data.preferences);
+      window.dispatchEvent(new CustomEvent("notification-preferences-updated", {
+        detail: result.data.preferences
+      }));
+    } catch (requestError) {
+      setError(requestError.message || "Unable to save notification preferences.");
+    } finally {
+      setPreferencesSaving(false);
+    }
+  };
 
   const markRead = async (notificationId) => {
     setBusyId(notificationId);
@@ -95,6 +121,25 @@ export default function NotificationsPage() {
         </div>
 
         {error && <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+
+        <section aria-labelledby="notification-preferences" className="mt-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-2xl">
+              <h2 id="notification-preferences" className="font-semibold text-slate-900">Live booking pop-ups</h2>
+              <p className="mt-1 text-sm leading-6 text-slate-600">Show short pop-up alerts while you are using the app. Your saved inbox history and booking updates are kept when this is turned off.</p>
+            </div>
+            <label className="inline-flex items-center gap-3 text-sm font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={preferences.realtimeBookingToasts}
+                disabled={preferencesSaving || loading}
+                onChange={(event) => updatePreferences(event.target.checked)}
+                className="h-5 w-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              {preferencesSaving ? "Saving…" : preferences.realtimeBookingToasts ? "On" : "Off"}
+            </label>
+          </div>
+        </section>
 
         <div className="mt-8 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-slate-900">Recent notifications</h2>

@@ -70,7 +70,7 @@ The product separates the customer-facing marketplace from provider operational 
 ### Distributed reliability and payment operations
 - Redis-backed shared rate limits and Socket.IO Redis adapter for multi-instance deployments.
 - MongoDB transactional notification outbox with BullMQ workers, bounded retries, exponential backoff, dead-letter state, and pending-event recovery.
-- Durable participant-scoped notification inbox with unread counts and mark-read operations.
+- Durable participant-scoped notification inbox with unread counts, mark-read operations, and per-account live pop-up preferences.
 - Razorpay Test Mode integration: server-priced orders, Checkout signature verification, signed webhook processing, duplicate-event protection, and full-refund workflow.
 - Payment and notification workflows include idempotency and reconciliation boundaries.
 
