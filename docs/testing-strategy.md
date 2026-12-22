@@ -94,3 +94,8 @@ npm test --workspace=server -- --runInBand socket.integration.test.js
 ```
 
 The test suite uses WebSocket transport and an ephemeral HTTP server. It does not mock Socket.IO server behavior or user lookup. It verifies the server-side authentication middleware and room/event isolation. Multi-instance delivery still requires a shared Socket.IO adapter (for example, Redis) and a separate multi-node staging test.
+
+
+## Staging smoke tests
+
+`npm run test:staging` runs `server/scripts/staging-smoke-test.js` against explicitly supplied `STAGING_API_URL` and `STAGING_CLIENT_URL`. It checks the public health response, MongoDB connectivity, credentialed CORS for the intended frontend, and that an untrusted origin receives no CORS grant. It is a deployment smoke check, not a substitute for authenticated booking journeys or browser E2E tests.
