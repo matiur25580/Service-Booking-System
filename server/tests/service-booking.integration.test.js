@@ -390,10 +390,12 @@ describe("Service Booking API integration", () => {
     const booking = await createConfirmedBooking(starts[0]);
     const originalSlots = await AvailabilitySlot.find({ _id: { $in: booking.slotIds } }).lean();
 
+    process.env.NODE_ENV = "development";
     const requestedResponse = await request(app)
       .post(`/api/v1/bookings/${booking._id}/reschedule`)
       .set("Authorization", `Bearer ${customerToken}`)
       .send({ startAt: starts[1].toISOString(), reason: "Customer appointment conflict." });
+    process.env.NODE_ENV = "test";
     if (requestedResponse.status !== 201) {
       throw new Error("Reschedule request failed: " + JSON.stringify(requestedResponse.body));
     }
