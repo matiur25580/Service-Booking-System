@@ -29,6 +29,9 @@ export default function MyBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [payingBookingId, setPayingBookingId] = useState(null);
   const [paymentError, setPaymentError] = useState("");
+  const [rescheduleStartAt, setRescheduleStartAt] = useState("");
+  const [rescheduleBusyId, setRescheduleBusyId] = useState(null);
+  const [rescheduleFeedback, setRescheduleFeedback] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/login");
@@ -103,7 +106,75 @@ export default function MyBookingsPage() {
     }
   }
 
-  if (status !== "authenticated" || loading) {
+
+  async function refreshBookings() {
+    const refreshed = await apiRequest("/bookings/mine?limit=30", { token: accessToken });
+    setBookings(refreshed.data.bookings || []);
+  }
+
+  async function requestReschedule(booking) {
+    if (!rescheduleStartAt) {
+      setRescheduleFeedback("Choose a new appointment date and time first.");
+      return;
+    }
+    setRescheduleBusyId(booking._id);
+    setRescheduleFeedback("");
+    try {
+      await apiRequest(`/bookings/${booking._id}/reschedule`, {
+        method: "POST",
+        token: accessToken,
+        body: JSON.stringify({ startAt: new Date(rescheduleStartAt).toISOString() })
+      });
+      setRescheduleFeedback("Your request was sent. The original appointment remains reserved until the provider responds.");
+      setRescheduleStartAt("");
+      await refreshBookings();
+    } catch (requestError) {
+      setRescheduleFeedback(requestError.message);
+    } finally {
+      setRescheduleBusyId(null);
+    }
+  }
+
+  async function respondToReschedule(booking, decision) {
+    setRescheduleBusyId(booking._id);
+    setRescheduleFeedback("");
+    try {
+      await apiRequest(`/bookings/${booking._id}/reschedule`, {
+        method: "PATCH",
+        token: accessToken,
+        body: JSON.stringify({ decision })
+      });
+      setRescheduleFeedback(decision === "approve" ? "New appointment time confirmed." : "Reschedule request declined.");
+      await refreshBookings();
+    } catch (requestError) {
+      setRescheduleFeedback(requestError.message);
+    } finally {
+      setRescheduleBusyId(null);
+    }
+  }
+
+  async function withdrawReschedule(booking) {
+    setRescheduleBusyId(booking._id);
+    setRescheduleFeedback("");
+    try {
+      await apiRequest(`/bookings/${booking._id}/reschedule`, {
+        method: "DELETE",
+        token: accessToken
+      });
+      setRescheduleFeedback("Reschedule request withdrawn.");
+      await refreshBookings();
+    } catch (requestError) {
+      setRescheduleFeedback(requestError.message);
+    } finally {
+      setRescheduleBusyId(null);
+    }
+  }
+
+  function toLocalDateTimeInput(date) {
+    const value = new Date(date);
+    return new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+\n  if (status !== "authenticated" || loading) {
     return <main className="mx-auto max-w-4xl px-5 py-16 text-slate-600">Loading bookings…</main>;
   }
 
@@ -114,7 +185,7 @@ export default function MyBookingsPage() {
         <h1 className="mt-5 text-3xl font-bold text-slate-900">My bookings</h1>
         <p className="mt-2 text-slate-600">Review your booking history and track active services.</p>
         {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-        {paymentError && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{paymentError}</p>}
+        {paymentError && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{paymentError}</p>}\n        {rescheduleFeedback && <p role="status" className="mt-5 rounded-lg bg-indigo-50 p-4 text-sm text-indigo-700">{rescheduleFeedback}</p>}
         {!bookings.length && !error && <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-slate-600">No bookings yet.</p>}
         <div className="mt-8 space-y-4">
           {bookings.map((booking) => (
@@ -160,6 +231,63 @@ export default function MyBookingsPage() {
                       </button>
                     )}
                 </div>
+              )}
+              {booking.rescheduleRequest?.status === "pending" && (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                  <p className="text-sm font-semibold text-amber-900">Reschedule requested</p>
+                  <p className="mt-1 text-sm text-amber-800">
+                    Requested time: {new Date(booking.rescheduleRequest.requestedStartAt).toLocaleString()}
+                  </p>
+                  <p className="mt-1 text-xs text-amber-700">The original appointment remains reserved until this request is approved.</p>
+                  {user.role === "provider" && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" disabled={rescheduleBusyId === booking._id} onClick={() => respondToReschedule(booking, "approve")} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                        {rescheduleBusyId === booking._id ? "Saving…" : "Approve new time"}
+                      </button>
+                      <button type="button" disabled={rescheduleBusyId === booking._id} onClick={() => respondToReschedule(booking, "reject")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-60">
+                        Decline
+                      </button>
+                    </div>
+                  )}
+                  {user.role === "customer" && (
+                    <button type="button" disabled={rescheduleBusyId === booking._id} onClick={() => withdrawReschedule(booking)} className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-60">
+                      Withdraw request
+                    </button>
+                  )}
+                </div>
+              )}
+              {user.role === "customer" && booking.status === "confirmed"
+                && booking.startAt && new Date(booking.startAt).getTime() > Date.now() + 12 * 60 * 60 * 1000
+                && booking.rescheduleRequest?.status !== "pending" && (
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <label htmlFor={`reschedule-${booking._id}`} className="block text-sm font-semibold text-slate-800">Need a different appointment time?</label>
+                    <div className="mt-2 flex flex-wrap items-end gap-3">
+                      <input
+                        id={`reschedule-${booking._id}`}
+                        type="datetime-local"
+                        min={toLocalDateTimeInput(Date.now() + 12 * 60 * 60 * 1000)}
+                        value={rescheduleStartAt}
+                        onChange={(event) => setRescheduleStartAt(event.target.value)}
+                        className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      />
+                      <button type="button" disabled={rescheduleBusyId === booking._id || !rescheduleStartAt} onClick={() => requestReschedule(booking)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                        {rescheduleBusyId === booking._id ? "Sending…" : "Request new time"}
+                      </button>
+                    </div>
+                    <p className="mt-2 text-xs text-slate-500">Requests must be made at least 12 hours before the appointment. Your provider must approve the change.</p>
+                  </div>
+                )}
+              {booking.rescheduleHistory?.length > 0 && (
+                <details className="mt-3 text-sm text-slate-600">
+                  <summary className="cursor-pointer font-semibold">Reschedule history ({booking.rescheduleHistory.length})</summary>
+                  <ul className="mt-2 space-y-1">
+                    {booking.rescheduleHistory.map((entry, index) => (
+                      <li key={`${booking._id}-reschedule-${index}`}>
+                        {entry.decision}: {new Date(entry.fromStartAt).toLocaleString()} → {new Date(entry.toStartAt).toLocaleString()}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               )}
               {user.role === "customer" && ACTIVE_TRACKING.includes(booking.status) && (
                 <Link href={`/bookings/${booking._id}/track`} className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Track provider</Link>
