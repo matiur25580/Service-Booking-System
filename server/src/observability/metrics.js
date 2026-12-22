@@ -4,6 +4,26 @@ const BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5];
 const requestCounters = new Map();
 const requestDurations = new Map();
 let requestsInFlight = 0;
+const QUEUE_STATES = ["waiting", "active", "delayed", "failed", "completed", "paused"];
+const OUTBOX_STATUSES = ["pending", "delivered", "dead_letter"];
+let notificationQueueMetrics = {
+  jobs: Object.fromEntries(QUEUE_STATES.map((state) => [state, 0])),
+  outbox: Object.fromEntries(OUTBOX_STATUSES.map((status) => [status, 0])),
+  oldestPendingAgeSeconds: 0
+};
+let notificationJobFailures = 0;
+
+export const setNotificationQueueMetrics = ({ jobs = {}, outbox = {}, oldestPendingAgeSeconds = 0 } = {}) => {
+  notificationQueueMetrics = {
+    jobs: Object.fromEntries(QUEUE_STATES.map((state) => [state, Math.max(0, Number(jobs[state]) || 0)])),
+    outbox: Object.fromEntries(OUTBOX_STATUSES.map((status) => [status, Math.max(0, Number(outbox[status]) || 0)])),
+    oldestPendingAgeSeconds: Math.max(0, Number(oldestPendingAgeSeconds) || 0)
+  };
+};
+
+export const recordNotificationJobFailure = () => {
+  notificationJobFailures += 1;
+};
 
 const labelKey = (labels) => JSON.stringify(labels);
 const escapeLabel = (value) => String(value).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/"/g, '\\"');
@@ -85,6 +105,35 @@ export const renderPrometheusMetrics = () => {
     lines.push("http_request_duration_seconds_sum{" + labelsToString(baseLabels) + "} " + duration.sum);
     lines.push("http_request_duration_seconds_count{" + labelsToString(baseLabels) + "} " + duration.count);
   }
+
+  for (const [state, value] of Object.entries(notificationQueueMetrics.jobs)) {
+    if (state === "waiting") {
+      lines.push(
+        "# HELP booking_notification_jobs Current BullMQ booking notification jobs by state.",
+        "# TYPE booking_notification_jobs gauge"
+      );
+    }
+    lines.push("booking_notification_jobs{state=\"" + state + "\"} " + value);
+  }
+
+  for (const [status, value] of Object.entries(notificationQueueMetrics.outbox)) {
+    if (status === "pending") {
+      lines.push(
+        "# HELP notification_outbox_events Current durable notification outbox events by status.",
+        "# TYPE notification_outbox_events gauge"
+      );
+    }
+    lines.push("notification_outbox_events{status=\"" + status + "\"} " + value);
+  }
+
+  lines.push(
+    "# HELP notification_outbox_oldest_pending_age_seconds Age of the oldest pending notification outbox event.",
+    "# TYPE notification_outbox_oldest_pending_age_seconds gauge",
+    "notification_outbox_oldest_pending_age_seconds " + notificationQueueMetrics.oldestPendingAgeSeconds,
+    "# HELP booking_notification_job_failures_total Total failed booking notification job attempts observed by this process.",
+    "# TYPE booking_notification_job_failures_total counter",
+    "booking_notification_job_failures_total " + notificationJobFailures
+  );
 
   const memory = process.memoryUsage();
   lines.push(
