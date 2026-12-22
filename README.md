@@ -355,7 +355,7 @@ Base path: `/api/v1`
 | Categories | `GET/POST /categories`, `PATCH/DELETE /categories/:id` |
 | Services | `GET /services`, `GET /services/:id`, `GET /services/mine`, service create/update/delete |
 | Availability | `GET/POST /availability`, `GET /availability/mine`, `DELETE /availability/:id` |
-| Bookings | `POST /bookings`, `GET /bookings/mine`, booking status and location endpoints |
+| Bookings | `POST /bookings`, `GET /bookings/mine`, booking status and location endpoints |\n| Notifications | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` |
 | Reviews | `POST /reviews`, `GET /reviews?serviceId=...`, provider review query |
 | Admin | `GET /admin/dashboard`, `GET /admin/users`, `GET /admin/audit-logs` |
 
