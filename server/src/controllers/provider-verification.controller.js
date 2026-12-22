@@ -89,12 +89,23 @@ export const listProviderVerifications = asyncHandler(async (req, res) => {
 export const reviewProviderVerification = asyncHandler(async (req, res) => {
   const { decision, note, validUntil } = req.validated.body;
   const now = new Date();
-  if (decision === "approve" && await ProviderVerification.exists({
-    _id: req.validated.params.id,
-    status: "pending",
-    credentials: { $elemMatch: { expiresAt: { $lte: now } } }
-  })) {
-    return res.status(409).json({ success: false, message: "An expired credential cannot be approved. Ask the provider to submit current credentials." });
+  if (decision === "approve") {
+    const currentRecord = await ProviderVerification.findOne({ _id: req.validated.params.id, status: "pending" }).lean();
+    if (currentRecord) {
+      const credentialExpiryDates = currentRecord.credentials
+        .map((credential) => credential.expiresAt)
+        .filter(Boolean)
+        .map((date) => new Date(date));
+      const earliestCredentialExpiry = credentialExpiryDates.length
+        ? new Date(Math.min(...credentialExpiryDates.map((date) => date.getTime())))
+        : null;
+      if (earliestCredentialExpiry && earliestCredentialExpiry <= now) {
+        return res.status(409).json({ success: false, message: "An expired credential cannot be approved. Ask the provider to submit current credentials." });
+      }
+      if (earliestCredentialExpiry && new Date(validUntil) > earliestCredentialExpiry) {
+        return res.status(400).json({ success: false, message: "Verification cannot outlast the earliest credential expiry date." });
+      }
+    }
   }
   const session = await mongoose.startSession();
   let reviewedRecord = null;
