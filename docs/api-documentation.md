@@ -188,3 +188,17 @@ All admin endpoints require a valid access token and the admin role.
 - `GET /admin/users?page=1&limit=20&role=provider` — paginated user directory; password hashes are never selected.
 - `GET /admin/audit-logs?page=1&limit=20` — paginated admin moderation audit trail, including actor, action, target, and metadata.
 - Existing `PATCH /services/:id/moderation` remains the admin service approval/rejection endpoint. Admins can approve or reject provider-submitted services with a rejection reason.
+
+
+## Provider verification and trust
+
+Provider verification is separate from service-listing moderation. Providers can submit their legal/business profile and credential metadata; administrators must independently check the supplied details with the issuing authority before approving. Public registry reference codes may be supplied, but full government identity numbers, passwords, bank details, and document URLs must not be submitted.
+
+- `GET /provider-verification/mine` — provider only; returns the provider's verification record, effective status, and whether the verification is currently valid.
+- `PUT /provider-verification` — provider only; submit or resubmit legal name, optional business name, business type, service region, and 1–10 credential metadata records. A pending request or currently valid approval cannot be overwritten.
+- `GET /admin/provider-verifications?page=1&limit=20&status=pending` — admin only; paginated review queue. Status may be `pending`, `approved`, `rejected`, or `expired`.
+- `PATCH /admin/provider-verifications/:id/review` — admin only; body: `{ "decision": "approve", "note": "Registry checked", "validUntil": "2030-01-01T00:00:00.000Z" }` or `{ "decision": "reject", "note": "Reason for rejection" }`. Approval requires a future validity date; rejection requires a reason. A request can be reviewed only once while pending.
+
+The verification record, provider account status, and admin audit entry are updated in one MongoDB transaction. Public service responses include a derived `provider.isVerified` trust signal; it is true only while the approved verification has not expired. Expired approvals are treated as unverified even if an expiry-maintenance job has not run.
+
+**Evidence/storage boundary:** this release stores credential metadata and an optional public registry reference only. It does not upload or persist identity documents. Private document upload, malware scanning, restricted admin document access, and retention/deletion controls require a configured private object-storage integration and remain a release-gated follow-up; do not attach sensitive files through public URLs.

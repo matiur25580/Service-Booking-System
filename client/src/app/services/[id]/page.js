@@ -118,7 +118,7 @@ export default function ServiceDetailsPage() {
               <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-6">
                 <h2 className="text-lg font-bold text-slate-900">Service information</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div><p className="text-xs text-slate-500">Provider</p><p className="mt-1 font-semibold text-slate-900">{service.provider?.name || "Local professional"}</p></div>
+                  <div><p className="text-xs text-slate-500">Provider</p><p className="mt-1 font-semibold text-slate-900">{service.provider?.name || "Local professional"}{service.provider?.isVerified && <span className="ml-2 text-sm font-semibold text-emerald-700">✓ Verified</span>}</p></div>
                   <div><p className="text-xs text-slate-500">Duration</p><p className="mt-1 font-semibold text-slate-900">{service.durationMinutes} minutes</p></div>
                   <div><p className="text-xs text-slate-500">Service price</p><p className="mt-1 text-xl font-bold text-slate-900">{service.currency} {Number(service.priceAmount).toLocaleString()}</p></div>
                   <div><p className="text-xs text-slate-500">Listing status</p><p className="mt-1 font-semibold capitalize text-emerald-700">{service.status}</p></div>

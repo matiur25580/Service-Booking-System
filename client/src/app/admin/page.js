@@ -10,6 +10,7 @@ const labels = {
   totalUsers: "Total users",
   customers: "Customers",
   providers: "Providers",
+  pendingVerifications: "Provider verifications pending",
   activeServices: "Active services",
   pendingServices: "Services awaiting review",
   totalBookings: "Total bookings",
@@ -83,6 +84,7 @@ export default function AdminDashboardPage() {
         <Link href="/account" className="text-sm font-semibold text-indigo-600">← My account</Link>
         <h1 className="mt-5 text-3xl font-bold text-slate-900">Admin dashboard</h1>
         <p className="mt-2 text-slate-600">Platform activity and service moderation overview.</p>
+        <Link href="/admin/provider-verifications" className="mt-4 inline-flex rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700">Review provider verification requests</Link>
         {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-red-700">{error}</p>}
         {!dashboard && !error && <p className="mt-8 text-slate-600">Loading platform statistics…</p>}
         {dashboard && <>
@@ -128,7 +130,7 @@ export default function AdminDashboardPage() {
                 <div key={log._id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
                   <div>
                     <p className="font-semibold text-slate-900">{log.action.replaceAll(".", " ")}</p>
-                    <p className="mt-1 text-slate-500">By {log.actor?.name || "Admin"} · {log.metadata?.serviceTitle || "Service"}</p>
+                    <p className="mt-1 text-slate-500">By {log.actor?.name || "Admin"} · {log.metadata?.businessName || log.metadata?.serviceTitle || log.targetType}</p>
                   </div>
                   <time className="text-slate-500">{new Date(log.createdAt).toLocaleString()}</time>
                 </div>

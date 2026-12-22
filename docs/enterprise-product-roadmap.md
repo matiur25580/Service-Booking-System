@@ -42,7 +42,7 @@ The latest verified GitHub Actions run should be treated as evidence only for th
 
 3. **Security and account trust**
    - MFA/passkeys for provider and admin accounts; secure recovery and session/device management.
-   - Provider identity/business verification with document review, status expiry, and least-privilege admin review.
+   - Provider legal/business profile and credential metadata submission, admin approve/reject review, validity expiry, public verified-provider trust signals, and transactional audit records are implemented on the feature branch. Private document upload/storage, malware scanning, and restricted evidence-file access remain gated on private object-storage configuration.
    - Centralized authorization policy tests, admin step-up authentication, abuse reporting, and security event alerts.
    - Data export/deletion workflows, retention schedules, consent records, and access logging for sensitive data.
 

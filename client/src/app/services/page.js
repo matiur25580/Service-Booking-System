@@ -113,7 +113,7 @@ export default function ServicesPage() {
                         <span className="font-bold text-slate-900">{service.currency} {Number(service.priceAmount).toLocaleString()}</span>
                         <span className="text-slate-500">{service.durationMinutes} min</span>
                       </div>
-                      <p className="mt-2 text-xs text-slate-500">Provided by {service.provider?.name || "Local professional"}</p>
+                      <p className="mt-2 text-xs text-slate-500">Provided by {service.provider?.name || "Local professional"}{service.provider?.isVerified && <span className="ml-2 font-semibold text-emerald-700">✓ Verified provider</span>}</p>
                       <Link href={`/services/${service._id}`} className="mt-5 inline-flex justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">View details & availability</Link>
                     </div>
                   </article>

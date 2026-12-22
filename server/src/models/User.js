@@ -10,6 +10,12 @@ const userSchema = new mongoose.Schema({
     enum: ["customer", "provider", "admin"],
     default: "customer"
   },
+  providerVerificationStatus: {
+    type: String,
+    enum: ["not_submitted", "pending", "approved", "rejected"],
+    default: "not_submitted"
+  },
+  providerVerificationExpiresAt: { type: Date, default: null },
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 

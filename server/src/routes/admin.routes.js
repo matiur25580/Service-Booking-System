@@ -1,8 +1,16 @@
 import { Router } from "express";
 import { getAdminDashboard, listAdminUsers, listAdminAuditLogs } from "../controllers/admin.controller.js";
+import {
+  listProviderVerifications,
+  reviewProviderVerification
+} from "../controllers/provider-verification.controller.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
 import { validate } from "../middlewares/validate.js";
+import {
+  providerVerificationListSchema,
+  providerVerificationReviewSchema
+} from "../validators/provider-verification.validators.js";
 import { z } from "zod";
 
 const router = Router();
@@ -20,5 +28,7 @@ router.use(authenticate, authorize("admin"));
 router.get("/dashboard", getAdminDashboard);
 router.get("/users", validate(userListSchema), listAdminUsers);
 router.get("/audit-logs", validate(userListSchema), listAdminAuditLogs);
+router.get("/provider-verifications", validate(providerVerificationListSchema), listProviderVerifications);
+router.patch("/provider-verifications/:id/review", validate(providerVerificationReviewSchema), reviewProviderVerification);
 
 export default router;
