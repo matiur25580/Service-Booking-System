@@ -46,12 +46,16 @@ export const verifyCheckoutPayment = asyncHandler(async (req, res) => {
     await reconcileCapturedPayment(payment.razorpayOrderId, gatewayPayment);
   } else if (gatewayPayment.status === "authorized") {
     await Payment.updateOne(
-      { _id: payment._id, status: { $in: ["created", "authorized"] } },
+      { _id: payment._id, status: { $in: ["created", "authorized", "failed"] } },
       { $set: { razorpayPaymentId: paymentId, status: "authorized" } }
     );
   } else if (gatewayPayment.status === "failed") {
     await Payment.updateOne(
-      { _id: payment._id, status: { $in: ["created", "authorized"] } },
+      {
+        _id: payment._id,
+        status: { $in: ["created", "authorized", "failed"] },
+        $or: [{ razorpayPaymentId: null }, { razorpayPaymentId: paymentId }]
+      },
       { $set: { razorpayPaymentId: paymentId, status: "failed" } }
     );
   }
@@ -123,7 +127,7 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
       const entity = payload.payload?.payment?.entity;
       if (entity?.order_id) {
         await Payment.updateOne(
-          { razorpayOrderId: entity.order_id, status: "created" },
+          { razorpayOrderId: entity.order_id, status: { $in: ["created", "failed"] } },
           { $set: { status: "authorized", razorpayPaymentId: entity.id || null } }
         );
       }
@@ -131,7 +135,11 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
       const entity = payload.payload?.payment?.entity;
       if (entity?.order_id) {
         await Payment.updateOne(
-          { razorpayOrderId: entity.order_id, status: { $in: ["created", "authorized"] } },
+          {
+            razorpayOrderId: entity.order_id,
+            status: { $in: ["created", "authorized", "failed"] },
+            $or: [{ razorpayPaymentId: null }, { razorpayPaymentId: entity.id }]
+          },
           { $set: { status: "failed", razorpayPaymentId: entity.id || null } }
         );
       }
