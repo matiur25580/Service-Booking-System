@@ -56,6 +56,7 @@ export default function NotificationsPage() {
         body: JSON.stringify({ realtimeBookingToasts })
       });
       setPreferences(result.data.preferences);
+      window.dispatchEvent(new CustomEvent("notification-preferences-updated", { detail: result.data.preferences }));
     } catch (requestError) {
       setError(requestError.message || "Unable to save notification preferences.");
     } finally {
