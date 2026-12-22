@@ -177,6 +177,46 @@ describe("Service Booking API integration", () => {
         .expect(200);
     }
 
+    const customerInbox = await request(app)
+      .get("/api/v1/notifications?limit=10")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(200);
+    expect(customerInbox.body.data.notifications).toHaveLength(5);
+    expect(customerInbox.body.data.unreadCount).toBe(5);
+    expect(customerInbox.body.data.notifications[0].type).toBe("booking_status_updated");
+
+    const providerInbox = await request(app)
+      .get("/api/v1/notifications?limit=10")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .expect(200);
+    expect(providerInbox.body.data.notifications).toHaveLength(5);
+    expect(providerInbox.body.data.notifications[0].data.bookingId).toBe(bookingId);
+
+    const customerNotificationId = customerInbox.body.data.notifications[0]._id;
+    await request(app)
+      .patch(`/api/v1/notifications/${customerNotificationId}/read`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .expect(404);
+    await request(app)
+      .patch(`/api/v1/notifications/${customerNotificationId}/read`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(200);
+    await request(app)
+      .get("/api/v1/notifications/unread-count")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(200)
+      .then((response) => expect(response.body.data.unreadCount).toBe(4));
+    await request(app)
+      .patch("/api/v1/notifications/read-all")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(200)
+      .then((response) => expect(response.body.data.modifiedCount).toBe(4));
+    await request(app)
+      .get("/api/v1/notifications?unreadOnly=true")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(200)
+      .then((response) => expect(response.body.data.notifications).toHaveLength(0));
+
     const reviewPayload = { bookingId, rating: 5, comment: "Excellent service and communication." };
     await request(app)
       .post("/api/v1/reviews")
