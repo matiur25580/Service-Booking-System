@@ -43,7 +43,8 @@ The product separates the customer-facing marketplace from provider operational 
 - Sort and paginate service results.
 - Inspect service details, provider information, price, duration, and available start times.
 - Submit a booking request after selecting a valid available time.
-- View booking history and status progression.\n- Request a new appointment time for a confirmed booking; the provider approves or declines, with atomic slot replacement on approval.
+- View booking history and status progression.
+- Request a new appointment time for a confirmed booking; the provider approves or declines, with atomic slot replacement on approval.
 - Track a provider during eligible active bookings when the provider has explicitly enabled location sharing.
 - Submit a review for completed work, subject to API-side eligibility and duplicate-review rules.
 
@@ -52,7 +53,8 @@ The product separates the customer-facing marketplace from provider operational 
 - Submit new services for administrative moderation.
 - Maintain service pricing and duration.
 - Publish weekly availability windows.
-- Review incoming bookings and perform permitted lifecycle transitions.\n- Review and approve or decline customer reschedule requests without losing the original appointment reservation.
+- Review incoming bookings and perform permitted lifecycle transitions.
+- Review and approve or decline customer reschedule requests without losing the original appointment reservation.
 - Start and stop GPS sharing for eligible active bookings.
 - Review booking activity and earnings summary surfaces where available in the UI.
 
@@ -97,7 +99,8 @@ The frontend may guide users to the appropriate workspace, but authorization is 
 | Validation | Zod | Request body, parameter, and query validation |
 | Testing | Jest, Supertest, mongodb-memory-server, Playwright | Unit, API integration, and browser journey verification |
 | Delivery | GitHub Actions, Render Blueprint | CI checks and staging infrastructure definition |
-| Reliability | Redis, Socket.IO Redis adapter, BullMQ | Shared limits, multi-instance events, durable outbox delivery |\n| Payments | Razorpay | Server-priced orders, signed webhooks, full-refund workflow (Test Mode staging verification required) |
+| Reliability | Redis, Socket.IO Redis adapter, BullMQ | Shared limits, multi-instance events, durable outbox delivery |
+| Payments | Razorpay | Server-priced orders, signed webhooks, full-refund workflow (Test Mode staging verification required) |
 
 ### High-level request flow
 
@@ -356,7 +359,8 @@ Base path: `/api/v1`
 | Categories | `GET/POST /categories`, `PATCH/DELETE /categories/:id` |
 | Services | `GET /services`, `GET /services/:id`, `GET /services/mine`, service create/update/delete |
 | Availability | `GET/POST /availability`, `GET /availability/mine`, `DELETE /availability/:id` |
-| Bookings | `POST /bookings`, `GET /bookings/mine`, status, reschedule request/response/withdrawal, and location endpoints |\n| Notifications | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` |
+| Bookings | `POST /bookings`, `GET /bookings/mine`, status, reschedule request/response/withdrawal, and location endpoints |
+| Notifications | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` |
 | Reviews | `POST /reviews`, `GET /reviews?serviceId=...`, provider review query |
 | Admin | `GET /admin/dashboard`, `GET /admin/users`, `GET /admin/audit-logs` |
 
@@ -396,9 +400,11 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 | P0 | Queue metrics, dead-letter review/replay, tracing, alerting | Make background delivery supportable | Planned |
 | P1 | Durable notification inbox API, unread state, recipient isolation and idempotent read operations | Recover booking history after missed real-time events | Implemented; device acknowledgement and preferences remain planned |
 | P1 | Provider verification, credential expiry, trust and safety workflows | Improve marketplace quality and customer confidence | Planned |
-| P1 | Booking reschedule request/approval with transactional slot replacement | Support schedule changes without double-booking or losing the original slot | Implemented in this feature branch; CI verification pending |\n| P1 | Disputes, cancellation policy, service evidence and support cases | Support real-world service operations | Planned |
+| P1 | Booking reschedule request/approval with transactional slot replacement | Support schedule changes without double-booking or losing the original slot | Implemented in this feature branch; CI verification pending |
+| P1 | Disputes, cancellation policy, service evidence and support cases | Support real-world service operations | Planned |
 | P1 | Fine-grained permissions, admin MFA, session/device management | Strengthen privileged access | Planned |
-| P2 | Razorpay order verification, signed webhooks, idempotent full refunds | Enable commercial transactions safely | Implemented; real Test Mode verification pending |\n| P2 | Provider payouts, immutable financial ledger, reconciliation and settlement reports | Support provider settlements safely | Planned |
+| P2 | Razorpay order verification, signed webhooks, idempotent full refunds | Enable commercial transactions safely | Implemented; real Test Mode verification pending |
+| P2 | Provider payouts, immutable financial ledger, reconciliation and settlement reports | Support provider settlements safely | Planned |
 | P2 | Provider performance analytics, SLA reporting, cohort and demand insights | Improve operational decisions | Planned |
 | P2 | Multi-region readiness, backup restore drills, capacity tests and SLOs | Prepare for scale with measurable reliability | Planned |
 | P3 | Multi-tenancy for business accounts, teams, branches and scoped data access | Support larger service organizations | Planned |
