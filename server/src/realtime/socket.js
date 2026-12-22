@@ -35,8 +35,8 @@ export const initializeSocketServer = (httpServer, redisClients = null) => {
       }
 
       const payload = verifyAccessToken(token);
-      const user = await User.findById(payload.sub).select("_id role isActive");
-      if (!user || !user.isActive || user.role !== payload.role) {
+      const user = await User.findById(payload.sub).select("_id role isActive authVersion");
+      if (!user || !user.isActive || user.role !== payload.role || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
         return next(new Error("Invalid or inactive account."));
       }
 
