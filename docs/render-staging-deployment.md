@@ -54,7 +54,7 @@ Use only synthetic staging data. Do not use real customer information.
 
 ## Current limitations
 
-- The Blueprint provisions application services only. It does not create a MongoDB Atlas cluster, a Redis instance, or configure Atlas/Redis network access. `REDIS_URL` is an optional external secret; provide it before enabling multi-instance API scaling.
+- The Blueprint provisions application services only. It does not create a MongoDB Atlas cluster, a Redis instance, or configure Atlas/Redis network access. `REDIS_URL` is an optional external secret; provide it before enabling multi-instance API scaling. When configured, it is shared by distributed rate limiting, the Socket.IO adapter, and BullMQ booking-notification workers. MongoDB stores the transactional outbox so pending events can be recovered after a process interruption.
 - The Render Dashboard must be connected to this repository and the Blueprint must be explicitly deployed by an authorized workspace member.
 - The smoke test is read-only and does not create accounts or bookings.
 - Free Render services may sleep when idle; the first request after inactivity can be delayed.
