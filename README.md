@@ -112,9 +112,11 @@ Express API  ---- request validation / authentication / RBAC
    |
    +---- MongoDB (source of truth, transactions, unique indexes)
    |
-   +---- Redis (candidate branch: shared rate limits + Socket.IO adapter)
+   +---- Redis (shared rate limits + Socket.IO adapter)
    |
-   +---- BullMQ worker (candidate branch: notification outbox delivery)
+   +---- BullMQ worker (durable notification outbox delivery)
+   |
+   +---- Razorpay API (orders, payment verification, refunds)
 ```
 
 ## Repository structure
@@ -415,7 +417,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 ## Known limitations and verification status
 
 - The current main-branch baseline and the PR candidate score are separate; candidate improvements must not be attributed to main before merge.
-- PR #1 is open and unmerged. Review and merge require explicit project-owner approval.
+- The booking rescheduling feature is proposed on `feat/booking-rescheduling-workflow`; it is not part of `main` until its pull request is reviewed and merged.
 - A hosted staging deployment and live staging smoke test have not been verified.
 - MongoDB staging credentials and connection configuration must be provided securely by the project owner.
 - The illustrative dashboard gallery is not evidence of live UI implementation or production data.
