@@ -57,7 +57,9 @@ export const verifyCheckoutPayment = asyncHandler(async (req, res) => {
   const latest = await Payment.findById(payment._id).select("status refundStatus amountPaise currency");
   return res.status(200).json({
     success: true,
-    message: latest.status === "captured" ? "Payment captured and verified." : "Payment signature verified; final capture confirmation is pending.",
+    message: ["captured", "refund_pending", "refunded"].includes(latest.status)
+      ? "Payment capture verified. Current refund status is reflected below."
+      : "Payment signature verified; final capture confirmation is pending.",
     data: { payment: latest }
   });
 });
