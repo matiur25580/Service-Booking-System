@@ -83,6 +83,7 @@ export default function AdminDashboardPage() {
         <Link href="/account" className="text-sm font-semibold text-indigo-600">← My account</Link>
         <h1 className="mt-5 text-3xl font-bold text-slate-900">Admin dashboard</h1>
         <p className="mt-2 text-slate-600">Platform activity and service moderation overview.</p>
+        <Link href="/admin/provider-verifications" className="mt-4 inline-flex rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700">Review provider verification requests</Link>
         {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-red-700">{error}</p>}
         {!dashboard && !error && <p className="mt-8 text-slate-600">Loading platform statistics…</p>}
         {dashboard && <>
