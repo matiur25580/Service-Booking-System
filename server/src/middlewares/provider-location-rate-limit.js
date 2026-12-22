@@ -5,7 +5,7 @@ import rateLimit from "express-rate-limit";
 export const providerLocationRateLimit = rateLimit({
   windowMs: 60 * 1000,
   limit: 12,
-  standardHeaders: "draft-8",
+  standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => `${req.user?._id?.toString() || req.ip}:${req.params.id}`,
   message: {
