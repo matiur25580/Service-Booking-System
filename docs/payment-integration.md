@@ -105,7 +105,8 @@ Before marking sandbox verification complete, run these additional integration s
 The deterministic signature test command is:
 
 ```bash
-npm run test --workspace=server -- --runTestsByPath tests/razorpay-signatures.test.js
+npm run test:payments --workspace=server
+npm run test --workspace=server
 ```
 
 ## Operational limitations before production
