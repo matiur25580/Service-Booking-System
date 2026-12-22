@@ -1,4 +1,3 @@
-import AdminAuditLog from "../models/AdminAuditLog.js";
 import NotificationOutboxEvent from "../models/NotificationOutboxEvent.js";
 import { getNotificationQueueSnapshot, replayDeadLetterOutboxEvent } from "../queues/booking-notifications.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -40,7 +39,7 @@ export const listNotificationDeadLetters = asyncHandler(async (req, res) => {
 export const replayNotificationDeadLetter = asyncHandler(async (req, res) => {
   let event;
   try {
-    event = await replayDeadLetterOutboxEvent(req.validated.params.id);
+    event = await replayDeadLetterOutboxEvent(req.validated.params.id, req.user._id);
   } catch (error) {
     if (error.code === "NOTIFICATION_QUEUE_UNAVAILABLE") {
       return res.status(503).json({ success: false, message: "Notification queue is unavailable; no replay was scheduled." });
@@ -54,14 +53,6 @@ export const replayNotificationDeadLetter = asyncHandler(async (req, res) => {
       message: "This event is no longer in dead-letter state or has already been replayed."
     });
   }
-
-  await AdminAuditLog.create({
-    actor: req.user._id,
-    action: "notification_outbox.replay_requested",
-    targetType: "NotificationOutboxEvent",
-    targetId: event._id,
-    metadata: { eventName: event.eventName, attempts: event.attempts }
-  });
 
   return res.status(202).json({
     success: true,

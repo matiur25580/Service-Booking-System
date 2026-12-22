@@ -1,4 +1,6 @@
 import { Queue, Worker } from "bullmq";
+import mongoose from "mongoose";
+import AdminAuditLog from "../models/AdminAuditLog.js";
 import IORedis from "ioredis";
 import NotificationOutboxEvent from "../models/NotificationOutboxEvent.js";
 import { getUserRoom } from "../realtime/socket.js";
@@ -118,20 +120,42 @@ export const getNotificationQueueSnapshot = async () => ({
   ...(await refreshNotificationQueueMetrics())
 });
 
-export const replayDeadLetterOutboxEvent = async (outboxId) => {
+export const replayDeadLetterOutboxEvent = async (outboxId, actorId) => {
   if (!queue || !worker) {
     const error = new Error("Notification queue is not configured or ready.");
     error.code = "NOTIFICATION_QUEUE_UNAVAILABLE";
     throw error;
   }
+  if (!actorId) throw new Error("An administrator actor is required to audit notification replay.");
 
-  const event = await NotificationOutboxEvent.findOneAndUpdate(
-    { _id: outboxId, status: "dead_letter" },
-    { $set: { status: "pending", lastError: null } },
-    { new: true }
-  );
+  // Claim the event and persist the audit intent atomically. The MongoDB transaction
+  // ends before any Redis/BullMQ side effect is attempted.
+  const session = await mongoose.startSession();
+  let event = null;
+  try {
+    await session.withTransaction(async () => {
+      event = await NotificationOutboxEvent.findOneAndUpdate(
+        { _id: outboxId, status: "dead_letter" },
+        { $set: { status: "pending", lastError: null } },
+        { new: true, session }
+      );
+      if (!event) return;
+
+      await AdminAuditLog.create([{
+        actor: actorId,
+        action: "notification_outbox.replay_requested",
+        targetType: "NotificationOutboxEvent",
+        targetId: event._id,
+        metadata: { eventName: event.eventName, attempts: event.attempts }
+      }], { session });
+    });
+  } finally {
+    await session.endSession();
+  }
   if (!event) return null;
 
+  // Only failures in the actual queue scheduling operation may compensate the
+  // state transition. Metrics are best-effort and must never cancel a queued job.
   try {
     const jobId = `booking-outbox-${event._id.toString()}`;
     const existingJob = await queue.getJob(jobId);
@@ -146,9 +170,6 @@ export const replayDeadLetterOutboxEvent = async (outboxId) => {
     } else {
       await enqueueOutboxEvent(event._id);
     }
-
-    await refreshNotificationQueueMetrics();
-    return event;
   } catch (error) {
     await NotificationOutboxEvent.updateOne(
       { _id: event._id, status: "pending" },
@@ -156,6 +177,13 @@ export const replayDeadLetterOutboxEvent = async (outboxId) => {
     );
     throw error;
   }
+
+  try {
+    await refreshNotificationQueueMetrics();
+  } catch (error) {
+    console.error("Notification replay scheduled, but queue metrics refresh failed:", error.message);
+  }
+  return event;
 };
 
 export const publishOutboxEvent = async (io, outboxId) => {
