@@ -32,7 +32,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Verify the replica-set-backed API integration suite passes in CI.
 - [ ] Test two concurrent booking requests for the same slot; only one must succeed.
 - [ ] Test transaction rollback when any slot in a multi-slot booking is unavailable.
-- [ ] Test slot release on cancellation and provider rejection.
+- [ ] Test slot release on cancellation and provider rejection.\n- [ ] Test reschedule request ownership, 12-hour cutoff, provider approval/rejection, customer withdrawal, and concurrent slot conflicts. Confirm approval atomically reserves the new slots and releases the original slots while a conflict leaves the original appointment unchanged.
 - [ ] Verify provider GPS updates are rate-limited per provider/booking and use a shared store in multi-instance deployments.
 - [ ] Test refresh-token rotation and revoked-session rejection.
 - [ ] Configure automated backups and verify a restore procedure.
@@ -58,7 +58,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 
 ## Current automation scope
 
-GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite includes replica-set-backed API integration checks for booking concurrency, cancellation/rejection slot release, provider-location ownership, location rate limits, and location clearing. Unit tests verify private realtime event routing helpers. The backend Jest suite includes real Socket.IO authentication tests and, when REDIS_URL is supplied, Redis-backed integration checks for shared rate-limit counters across two Express instances and private-room event delivery across two Socket.IO servers. CI still does not deploy the application or verify hosted staging behavior, Redis failover under load, or production capacity.
+GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite includes replica-set-backed API integration checks for booking concurrency, cancellation/rejection slot release, reschedule approval/rejection/withdrawal and transactional slot replacement, provider-location ownership, location rate limits, and location clearing. Unit tests verify private realtime event routing helpers. The backend Jest suite includes real Socket.IO authentication tests and, when REDIS_URL is supplied, Redis-backed integration checks for shared rate-limit counters across two Express instances and private-room event delivery across two Socket.IO servers. CI still does not deploy the application or verify hosted staging behavior, Redis failover under load, or production capacity.
 
 
 ## Staging smoke-test command
@@ -88,6 +88,6 @@ The `feat/enterprise-hardening-phase-2` candidate adds the following code and op
 - [ ] Run a real test checkout and verify the matching order/payment in the Razorpay Test Dashboard.
 - [ ] Verify full refunds on customer cancellation and provider rejection, including duplicate webhook deliveries, pending refunds, failed refund retry, and late capture after cancellation.
 - [ ] Complete staging payment integration tests and verify gateway amount/currency against stored booking values before considering live mode.
-- [ ] Review the [Razorpay payment integration guide](payment-integration.md). Payment order creation, Checkout verification, signed webhook handling, and full-refund initiation are implemented on this candidate branch; actual sandbox transaction/webhook verification remains pending. Provider payouts and split settlements are intentionally not implemented.
+- [ ] Review the [Razorpay payment integration guide](payment-integration.md). Payment order creation, Checkout verification, signed webhook handling, and full-refund initiation are implemented on `main`; actual sandbox transaction/webhook verification remains pending. Provider payouts and split settlements are intentionally not implemented.
 
 See [operations runbook](operations-runbook.md) for health probes, log hygiene, alert thresholds, staging verification, and backup/restore operations.
