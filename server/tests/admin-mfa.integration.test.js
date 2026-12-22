@@ -76,6 +76,10 @@ describe("Administrator TOTP MFA", () => {
       .send({ password: "StrongPassword123", code: setupCode })
       .expect(200);
     expect(confirmation.body.message).toMatch(/MFA enabled/i);
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .expect(401);
 
     const stored = await User.findById(admin._id).select("+adminMfaSecretEncrypted");
     expect(stored.adminMfaSecretEncrypted).not.toBe(secret);
@@ -111,6 +115,21 @@ describe("Administrator TOTP MFA", () => {
       .expect(200);
     expect(verified.body.data.accessToken).toBeTruthy();
     expect(verified.headers["set-cookie"]).toBeTruthy();
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${verified.body.data.accessToken}`)
+      .expect(200);
+
+    const rotatedCookie = verified.headers["set-cookie"][0].split(";")[0];
+    const refreshed = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", rotatedCookie)
+      .expect(200);
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${refreshed.body.data.accessToken}`)
+      .expect(200);
 
     await request(app)
       .post("/api/v1/auth/admin/mfa/verify")
