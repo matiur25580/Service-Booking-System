@@ -2,7 +2,7 @@
 
 A full-stack local services marketplace connecting customers with independent service providers.
 
-> **Current status:** Phases 1–12 have implementation commits. Phase 11 adds customer-facing service discovery, service details, availability selection, and booking requests. Phase 10 adds replica-set-backed API integration coverage for authentication, service moderation, booking concurrency, booking lifecycle, reviews, and admin audit data. GitHub Actions and live runtime results must still be checked independently.
+> **Current status:** Phases 1–13 have implementation commits. Phase 11 adds customer-facing service discovery, service details, availability selection, and booking requests. Phase 13 adds a provider workspace for service submissions, availability publishing, and booking management, plus provider/admin Playwright browser journeys. Phase 10 adds replica-set-backed API integration coverage for authentication, service moderation, booking concurrency, booking lifecycle, reviews, and admin audit data. GitHub Actions and live runtime results must still be checked independently.
 
 ## Technology
 
@@ -116,8 +116,8 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Unit tests cover validators and role authorization.
 - The API integration suite uses Supertest and an ephemeral MongoDB replica set.
 - The critical integration journey covers customer/provider registration, refresh-token rotation and replay rejection, admin-only service approval, audit-log creation, simultaneous booking attempts, provider booking transitions, and duplicate-review prevention.
-- GitHub Actions runs the Jest suite with coverage, builds the Next.js frontend, and executes Playwright customer marketplace browser journeys on pushes and pull requests targeting `main`.
-- The Playwright suite uses mocked API responses and covers marketplace search, booking submission, and booking-conflict recovery.
+- GitHub Actions runs the Jest suite with coverage, builds the Next.js frontend, and executes Playwright customer, provider, and admin browser journeys on pushes and pull requests targeting `main`.
+- The Playwright suite uses mocked API responses and covers marketplace search, booking submission/conflict recovery, provider service submission, availability publication, booking confirmation, and admin service approval/audit visibility.
 - Provider/admin browser journeys, real Socket.IO private-room delivery, provider-location privacy, and a deployed staging environment remain unverified.
 
 Run:
@@ -141,6 +141,7 @@ npm run build --workspace=client
 10. Replica-set-backed API integration tests for critical business journeys
 11. Customer marketplace browsing, service details, availability selection, and booking request UI
 12. Playwright Chromium end-to-end tests for customer marketplace journeys
+13. Provider workspace and provider/admin browser workflow tests
 
 Implementation is committed for these phases. Runtime verification remains dependent on a successful local or GitHub Actions test/build run and staging checks.
 
