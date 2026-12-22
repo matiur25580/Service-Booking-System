@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import IORedis from "ioredis";
 import { RedisStore } from "rate-limit-redis";
 
 let redisClient;
@@ -11,6 +12,24 @@ const attachRedisErrorLogging = (client, label) => {
   });
 };
 
+const waitForReady = (client) => new Promise((resolve, reject) => {
+  if (client.status === "ready") return resolve();
+  const cleanup = () => {
+    client.off("ready", onReady);
+    client.off("error", onError);
+  };
+  const onReady = () => {
+    cleanup();
+    resolve();
+  };
+  const onError = (error) => {
+    cleanup();
+    reject(error);
+  };
+  client.once("ready", onReady);
+  client.once("error", onError);
+});
+
 export const isRedisConfigured = () => Boolean(process.env.REDIS_URL) && process.env.NODE_ENV !== "test";
 
 export const createRedisAdapterClients = async () => {
@@ -18,13 +37,20 @@ export const createRedisAdapterClients = async () => {
     throw new Error("Redis must be connected before creating Socket.IO adapter clients.");
   }
 
-  const pubClient = redisClient.duplicate();
-  const subClient = redisClient.duplicate();
+  const pubClient = new IORedis(process.env.REDIS_URL, {
+    retryStrategy: (retries) => Math.min(retries * 100, 3000)
+  });
+  const subClient = pubClient.duplicate();
   attachRedisErrorLogging(pubClient, "Socket.IO publisher");
   attachRedisErrorLogging(subClient, "Socket.IO subscriber");
 
-  await Promise.all([pubClient.connect(), subClient.connect()]);
-  return { pubClient, subClient };
+  try {
+    await Promise.all([waitForReady(pubClient), waitForReady(subClient)]);
+    return { pubClient, subClient };
+  } catch (error) {
+    await Promise.allSettled([pubClient.quit(), subClient.quit()]);
+    throw error;
+  }
 };
 
 export const connectRedis = async ({ force = false } = {}) => {
@@ -39,7 +65,7 @@ export const connectRedis = async ({ force = false } = {}) => {
       reconnectStrategy: (retries) => Math.min(retries * 100, 3000)
     }
   });
-  attachRedisErrorLogging(client, "client");
+  attachRedisErrorLogging(client, "rate-limit client");
 
   await client.connect();
   redisClient = client;
@@ -71,8 +97,8 @@ export const createRedisRateLimitStore = (prefix, { force = false } = {}) => {
 export const closeRedisAdapterClients = async (clients) => {
   if (!clients) return;
   await Promise.allSettled([
-    clients.pubClient?.isOpen ? clients.pubClient.quit() : Promise.resolve(),
-    clients.subClient?.isOpen ? clients.subClient.quit() : Promise.resolve()
+    clients.pubClient?.status !== "end" ? clients.pubClient.quit() : Promise.resolve(),
+    clients.subClient?.status !== "end" ? clients.subClient.quit() : Promise.resolve()
   ]);
 };
 
