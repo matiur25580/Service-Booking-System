@@ -20,6 +20,8 @@ services:
         generateValue: true
       - key: JWT_ACCESS_EXPIRES_IN
         value: 15m
+      - key: REDIS_URL
+        sync: false
 
   - type: web
     name: service-booking-client-staging
