@@ -1,6 +1,7 @@
+import { jest } from "@jest/globals";
 import { requestContext } from "../src/middlewares/request-context.js";
 
-const response = () => ({
+const createResponse = () => ({
   headers: {},
   setHeader(name, value) { this.headers[name] = value; }
 });
@@ -8,7 +9,7 @@ const response = () => ({
 describe("requestContext", () => {
   test("generates and returns a request ID when none is supplied", () => {
     const req = { get: () => undefined };
-    const res = response();
+    const res = createResponse();
     const next = jest.fn();
 
     requestContext(req, res, next);
@@ -20,7 +21,7 @@ describe("requestContext", () => {
 
   test("preserves a safe caller-provided request ID", () => {
     const req = { get: () => "support-case_123.abc" };
-    const res = response();
+    const res = createResponse();
 
     requestContext(req, res, jest.fn());
 
@@ -29,12 +30,12 @@ describe("requestContext", () => {
   });
 
   test("replaces an unsafe caller-provided request ID", () => {
-    const req = { get: () => "invalid id\nforged-log-entry" };
-    const res = response();
+    const req = { get: () => "invalid id\\nforged-log-entry" };
+    const res = createResponse();
 
     requestContext(req, res, jest.fn());
 
-    expect(req.id).not.toBe("invalid id\nforged-log-entry");
+    expect(req.id).not.toBe("invalid id\\nforged-log-entry");
     expect(res.headers["x-request-id"]).toBe(req.id);
   });
 });
