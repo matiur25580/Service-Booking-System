@@ -194,3 +194,14 @@ Implementation is committed for these phases. Runtime verification remains depen
 ## Realtime integration verification
 
 The backend test suite includes real Socket.IO client/server integration coverage for authenticated WebSocket handshakes, rejected and expired credentials, private user-room membership, participant-only booking events, customer-only provider-location events, and disconnect cleanup. These tests run locally and in CI; they do not replace multi-instance Redis-adapter verification or a hosted staging smoke test.
+
+
+## Staging smoke checks
+
+After deploying the API and frontend to staging, verify the health endpoint, database connectivity, and CORS configuration:
+
+```bash
+STAGING_API_URL=https://your-api-host.example STAGING_CLIENT_URL=https://your-frontend-host.example npm run test:staging
+```
+
+This command performs read-only HTTP checks and does not create test accounts or bookings. It requires the API and frontend staging origins to be supplied explicitly.
