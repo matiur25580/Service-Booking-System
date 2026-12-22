@@ -2,7 +2,7 @@
 
 A real-time, role-based local services marketplace and field-service coordination platform. It connects customers with independent professionals while giving providers and administrators purpose-built workspaces for bookings, availability, service quality, and operational oversight.
 
-> **Project status & evidence boundary** — The repository contains implemented customer, provider, and admin workflows, transactional booking controls, authenticated Socket.IO events, provider location sharing, reviews, moderation, audit records, automated tests, and a Render staging Blueprint. Redis/BullMQ distributed reliability, durable notifications, enterprise hardening, and Razorpay order/refund workflows are merged into `main`. Booking rescheduling is being delivered in a separate reviewed feature branch. CI success does not prove a hosted staging deployment or a real Razorpay Test Mode transaction. CI success is not the same as a verified hosted staging deployment. The dashboard images below are explicitly illustrative concepts, not screenshots captured from a running deployment.
+> **Project status & evidence boundary** — The repository contains implemented customer, provider, and admin workflows, transactional booking controls, authenticated Socket.IO events, provider location sharing, reviews, moderation, audit records, Redis/BullMQ distributed reliability, durable notifications, Razorpay order/refund workflows, and transactional booking rescheduling. CI success does not prove a hosted staging deployment or a real Razorpay Test Mode transaction. CI success is not the same as a verified hosted staging deployment. The dashboard images below are explicitly illustrative concepts, not screenshots captured from a running deployment.
 
 ## Contents
 
@@ -206,7 +206,7 @@ Notification records are written to a MongoDB outbox in the booking transaction 
 ### Backend
 - Jest unit tests cover validators, authorization, and event-routing helpers.
 - Supertest API integration tests use an ephemeral MongoDB replica set through mongodb-memory-server.
-- Integration coverage includes authentication and refresh rotation, service moderation, audit creation, booking concurrency, booking lifecycle, durable customer/provider notification history, unread counts, mark-read ownership isolation, mark-all-read, duplicate-review prevention, slot release, provider-location ownership, rate limits, and location clearing.
+- Integration coverage includes authentication and refresh rotation, service moderation, audit creation, booking concurrency, booking lifecycle, durable customer/provider notification history, unread counts, mark-read ownership isolation, mark-all-read, duplicate-review prevention, slot release, reschedule approval/rejection/withdrawal and competing-slot conflicts, provider-location ownership, rate limits, and location clearing.
 - Real Socket.IO client/server tests cover authenticated handshakes, expired/rejected credentials, private-room membership, participant-only booking events, customer-only location events, and disconnect cleanup.
 - Redis integration tests cover cross-instance rate limits, multi-node Socket.IO fanout, and BullMQ outbox delivery when a Redis test service is configured.
 
@@ -402,7 +402,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 | P0 | Queue metrics, dead-letter review/replay, tracing, alerting | Make background delivery supportable | Planned |
 | P1 | Durable notification inbox API, unread state, recipient isolation and idempotent read operations | Recover booking history after missed real-time events | Implemented; device acknowledgement and preferences remain planned |
 | P1 | Provider verification, credential expiry, trust and safety workflows | Improve marketplace quality and customer confidence | Planned |
-| P1 | Booking reschedule request/approval with transactional slot replacement | Support schedule changes without double-booking or losing the original slot | Implemented in this feature branch; CI verification pending |
+| P1 | Booking reschedule request/approval with transactional slot replacement | Support schedule changes without double-booking or losing the original slot | Merged into main; backend integration, frontend build, and browser CI passed |
 | P1 | Disputes, cancellation policy, service evidence and support cases | Support real-world service operations | Planned |
 | P1 | Fine-grained permissions, admin MFA, session/device management | Strengthen privileged access | Planned |
 | P2 | Razorpay order verification, signed webhooks, idempotent full refunds | Enable commercial transactions safely | Implemented; real Test Mode verification pending |
@@ -416,8 +416,8 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 
 ## Known limitations and verification status
 
-- The current main-branch baseline and the PR candidate score are separate; candidate improvements must not be attributed to main before merge.
-- The booking rescheduling feature is proposed on `feat/booking-rescheduling-workflow`; it is not part of `main` until its pull request is reviewed and merged.
+- 
+- Booking rescheduling is merged into `main` and covered by replica-set integration tests.
 - A hosted staging deployment and live staging smoke test have not been verified.
 - MongoDB staging credentials and connection configuration must be provided securely by the project owner.
 - The illustrative dashboard gallery is not evidence of live UI implementation or production data.
