@@ -15,7 +15,8 @@
     "start": "npm run start --workspace=server",
     "test": "npm run test --workspace=server",
     "test:ci": "npm run test --workspace=server -- --coverage --ci",
-    "test:e2e": "npm run test:e2e --workspace=client"
+    "test:e2e": "npm run test:e2e --workspace=client",
+    "test:staging": "npm run test:staging --workspace=server"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"
