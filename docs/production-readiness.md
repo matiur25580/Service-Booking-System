@@ -43,7 +43,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Test login, refresh restoration, logout, and protected navigation in a real browser.
 - [ ] Test provider location permission denial, sharing, stopping, reconnecting, and stale-location handling.
 - [ ] Verify Socket.IO rooms only deliver private booking events to the intended customer/provider.
-- [ ] Verify location events are emitted only to the booking customer and test real authenticated Socket.IO handshakes.
+- [x] Verify authenticated Socket.IO handshakes, token expiry disconnect, private room membership, participant-only booking events, customer-only location events, and disconnect cleanup in the real local integration suite.\n- [ ] Verify multi-instance event delivery after configuring a shared Socket.IO adapter (for example, Redis) in staging.
 - [ ] Confirm map tiles and geolocation work over HTTPS.
 
 ## Release and observability
@@ -57,4 +57,4 @@ This checklist is the release gate for the Service Booking System. A successful 
 
 ## Current automation scope
 
-GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite includes replica-set-backed API integration checks for booking concurrency, cancellation/rejection slot release, provider-location ownership, location rate limits, and location clearing. Unit tests verify private realtime event routing helpers. It does not deploy the application or verify live Socket.IO handshakes, multi-node event delivery, or staging behavior.
+GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite includes replica-set-backed API integration checks for booking concurrency, cancellation/rejection slot release, provider-location ownership, location rate limits, and location clearing. Unit tests verify private realtime event routing helpers. The backend Jest suite now includes real local Socket.IO client/server integration tests for authentication, token expiry, private room membership, event privacy, and disconnect cleanup. CI still does not deploy the application or verify multi-node event delivery or hosted staging behavior.
