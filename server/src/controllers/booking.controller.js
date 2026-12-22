@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { getAllowedBookingTransitions } from "../domain/booking-state.js";
 import AvailabilitySlot from "../models/AvailabilitySlot.js";
 import Booking from "../models/Booking.js";
 import Service from "../models/Service.js";
@@ -185,16 +186,11 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
         throw error;
       }
 
-      const allowed = isCustomer
-        ? booking.status === "pending" || booking.status === "confirmed"
-          ? ["cancelled"]
-          : []
-        : ({
-            pending: ["confirmed", "rejected"],
-            confirmed: ["on_the_way"],
-            on_the_way: ["in_progress"],
-            in_progress: ["completed"]
-          }[booking.status] || []);
+      const actorRole = isCustomer ? "customer" : "provider";
+      const allowed = getAllowedBookingTransitions({
+        actorRole,
+        currentStatus: booking.status
+      });
 
       if (!allowed.includes(status)) {
         const error = new Error(`Transition from ${booking.status} to ${status} is not allowed for this account.`);

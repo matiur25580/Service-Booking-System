@@ -440,6 +440,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 - [Render staging deployment guide](docs/render-staging-deployment.md)
 - [Enterprise product roadmap](docs/enterprise-product-roadmap.md)
 - [Enterprise quality scorecard](docs/enterprise-quality-scorecard.md)
+- [Booking lifecycle and state transition model](docs/booking-lifecycle.md)
 - [Application threat model](docs/threat-model.md)
 - [Contributor guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
