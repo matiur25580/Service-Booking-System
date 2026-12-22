@@ -57,3 +57,14 @@ The current Playwright suite is a focused customer marketplace journey, not full
 - Staging smoke tests against the actual hosted API and replica-set database.
 
 Do not treat mocked browser tests or a successful API integration suite as proof of production readiness. Complete privacy, realtime, provider/admin, and staging checks before release.
+
+
+## Provider and admin browser workflows
+
+The provider workspace is available at `/provider` for authenticated provider accounts and is linked from the account page. It supports:
+
+- Submitting a service listing with category, description, price, currency, and a 15-minute-aligned duration; new listings remain pending until admin moderation.
+- Publishing a future availability window for an active service; the API expands the window into 15-minute slots and rejects overlaps.
+- Reviewing customer bookings and advancing valid provider transitions (confirm, on the way, start, complete) or rejecting pending requests.
+
+The additional Playwright suite verifies provider service submission, availability publication, booking confirmation, and admin service approval with an audit-log entry. API responses are mocked at the browser boundary, so these tests verify frontend workflows and request behavior—not database transactions or actual server authorization. Those remain covered by API integration tests and must also be exercised in staging.
