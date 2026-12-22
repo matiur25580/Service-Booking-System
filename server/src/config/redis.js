@@ -37,6 +37,7 @@ const waitForReady = (client) => new Promise((resolve, reject) => {
 });
 
 export const isRedisConfigured = () => Boolean(process.env.REDIS_URL) && process.env.NODE_ENV !== "test";
+export const isRedisReady = () => !isRedisConfigured() || Boolean(redisClient?.isReady);
 
 export const createRedisAdapterClients = async () => {
   if (!redisClient?.isReady) {
