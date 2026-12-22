@@ -6,26 +6,26 @@
 
 ## Current evidence-based baseline
 
-**Provisional repository engineering score: 7.3/10.** Assessed from the repository state and CI evidence inspected on 2026-12-22. This is a code-and-evidence review, not a live production audit, visual UX audit, penetration test, or load test.
+**Main-branch baseline: 7.3/10. PR candidate-branch score: 7.7/10 (provisional).** The candidate score includes the Redis/BullMQ implementation on `feat/redis-distributed-reliability` after successful CI Run #83; it must not be attributed to `main` until PR #1 is reviewed and merged. This is a code-and-evidence review, not a live production audit, visual UX audit, penetration test, or load test.
 
 | Dimension | Weight | Current score | Evidence and limitation |
 | --- | ---: | ---: | --- |
 | Product scope and workflows | 10% | 8.5/10 | Customer, provider, admin workflows, service moderation, booking lifecycle, tracking, reviews. Advanced business operations remain planned. |
-| Backend architecture and API | 15% | 8.2/10 | Express modular structure, validation, role middleware, service/booking workflows. More operational boundaries and integration contracts are needed. |
+| Backend architecture and API | 15% | 8.4/10 | Express modular structure, validation, role middleware, transactional booking workflows, and a MongoDB outbox written in the booking transaction. More operational boundaries and integration contracts are needed. |
 | Data model and booking integrity | 10% | 8.5/10 | MongoDB replica-set transaction workflow, slot uniqueness, booking lifecycle, reviews and audit records documented and tested. |
 | Frontend workflows | 10% | 7.5/10 | Next.js App Router customer/provider/admin pages and Playwright journeys. No independent visual, accessibility, responsive-device, or usability audit has been completed. |
-| Security and privacy | 15% | 7.0/10 | JWT sessions, refresh rotation, RBAC, CORS, Helmet, input validation, location privacy tests. MFA, centralized security monitoring, external security review, and distributed abuse controls remain gaps. |
-| Automated testing | 15% | 9.0/10 | Latest verified Run #72 passed backend Jest, Next.js production build, and customer/provider/admin Playwright journeys. Some browser tests mock API responses; CI is not staging verification. |
-| Operations and scalability | 15% | 5.0/10 | Render Blueprint and smoke-test script exist. No verified hosted staging deployment, Redis shared rate-limit store, multi-node Socket.IO adapter, background worker, tracing, or restore drill. |
-| Documentation and developer experience | 5% | 8.8/10 | Architecture, database, API, testing, production-readiness, Render deployment, and enterprise roadmap documentation. Keep docs synchronized with code and actual deployment. |
+| Security and privacy | 15% | 7.4/10 | JWT sessions, refresh rotation, RBAC, CORS, Helmet, input validation, location privacy tests, and Redis-shared authentication/provider-location rate limits. MFA, centralized security monitoring, and external security review remain gaps. |
+| Automated testing | 15% | 9.3/10 | Candidate Run #83 passed 12 Jest suites/50 tests, including Redis shared-counter, two-node Socket.IO, and BullMQ outbox delivery integration tests; Next.js production build and customer/provider/admin Playwright journeys also passed. Some browser tests mock API responses; CI is not staging verification. |
+| Operations and scalability | 15% | 6.5/10 | Candidate branch adds shared Redis rate limits, multi-node Socket.IO fanout, BullMQ workers, transactional notification outbox, bounded retries, and pending-event recovery. No verified hosted staging deployment, Redis failover/load test, tracing, alerting, or restore drill. |
+| Documentation and developer experience | 5% | 9.0/10 | Architecture, database, API, testing, production-readiness, Render deployment, enterprise roadmap, Redis, and outbox delivery guarantees are documented. Keep docs synchronized with actual deployment. |
 | Payments and commercial operations | 5% | 1.5/10 | Payment gateway, immutable ledger, webhook reconciliation, refunds, and payouts are not verified as implemented. |
 
-Weighted result: **7.3/10 (provisional)**.
+Weighted main-branch baseline: **7.3/10**. Weighted PR candidate-branch result: **7.7/10 (provisional)**. The candidate score is not the merged repository score.
 
 ## Release evidence already verified
 
-- GitHub Actions Run #72 completed successfully on commit `14877169420d124a3dd06dab693af5daf0b5a74b`.
-- Backend Jest suite passed.
+- GitHub Actions Run #83 completed successfully on candidate commit `7c12012798824928187882f288d93b7465c72938`.
+- Backend Jest: 12 suites and 50 tests passed, including Redis distributed rate-limit, multi-node Socket.IO, and BullMQ transactional outbox delivery coverage.
 - Next.js production build passed.
 - Customer, provider, and admin Playwright journeys passed.
 - The Playwright suite includes mocked API journeys; it does not replace real staging API/browser tests.
@@ -55,7 +55,7 @@ A 9.5+ rating requires all of the following, not merely a larger feature list:
 ## Next recommended implementation sequence
 
 1. Verify the current documentation CI run and keep the main branch green.
-2. Implement Redis configuration boundary, shared rate-limit store, and Socket.IO adapter with unit/integration tests.
-3. Add a durable background job/notification delivery foundation.
-4. Configure staging dependencies and verify hosted API/browser workflows.
+2. Review and merge the Redis/BullMQ PR only after code review; main remains at 7.3 until merge.
+3. Provision private staging MongoDB/Redis and verify hosted API/browser workflows, queue recovery, and Redis reconnect behavior.
+4. Add queue failure/dead-letter visibility, metrics, alerts, tracing, and operational runbooks.
 5. Add payment lifecycle only after reliability and staging gates are met.
