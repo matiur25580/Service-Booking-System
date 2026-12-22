@@ -75,7 +75,8 @@ export const renderPrometheusMetrics = () => {
   for (const duration of requestDurations.values()) {
     const baseLabels = {
       method: duration.labels.method,
-      route: duration.labels.route
+      route: duration.labels.route,
+      status_code: duration.labels.status_code
     };
     BUCKETS.forEach((bucket, index) => {
       lines.push("http_request_duration_seconds_bucket{" + labelsToString({ ...baseLabels, le: String(bucket) }) + "} " + duration.buckets[index]);
