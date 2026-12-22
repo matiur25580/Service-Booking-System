@@ -316,6 +316,8 @@ npm run dev
 - Frontend: http://localhost:3000
 - API: http://localhost:5000
 - Health: http://localhost:5000/api/v1/health
+Liveness: http://localhost:5000/api/v1/health/live
+Readiness: http://localhost:5000/api/v1/health/ready
 
 ### Useful scripts
 
@@ -424,6 +426,8 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 - [API documentation](docs/api-documentation.md)
 - [Testing strategy](docs/testing-strategy.md)
 - [Production readiness](docs/production-readiness.md)
+- [Production operations runbook](docs/operations-runbook.md)
+- [Payment and refund integration design](docs/payment-integration.md)
 - [Render staging deployment guide](docs/render-staging-deployment.md)
 - [Enterprise product roadmap](docs/enterprise-product-roadmap.md)
 - [Enterprise quality scorecard](docs/enterprise-quality-scorecard.md)
