@@ -31,6 +31,20 @@ describe("Notification preference API", () => {
       .send({ name: "Preference Customer", email: "preference-customer@example.test", password: "StrongPassword123" })
       .expect(201);
     const token = registration.body.data.accessToken;
+    const Notification = (await import("../src/models/Notification.js")).default;
+    await Notification.create({
+      recipient: registration.body.data.user.id,
+      type: "booking_created",
+      title: "Booking request submitted",
+      message: "Your booking request was sent.",
+      data: {
+        bookingId: new mongoose.Types.ObjectId(),
+        status: "pending",
+        serviceTitle: "Test service",
+        startAt: new Date(Date.now() + 86400000)
+      },
+      dedupeKey: "preference-test-inbox-record"
+    });
 
     await request(app)
       .get("/api/v1/notifications/preferences")
@@ -50,6 +64,12 @@ describe("Notification preference API", () => {
       .set("Authorization", `Bearer ${token}`)
       .expect(200)
       .then((response) => expect(response.body.data.preferences.realtimeBookingToasts).toBe(false));
+
+    await request(app)
+      .get("/api/v1/notifications")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200)
+      .then((response) => expect(response.body.data.notifications).toHaveLength(1));
 
     await request(app)
       .patch("/api/v1/notifications/preferences")
