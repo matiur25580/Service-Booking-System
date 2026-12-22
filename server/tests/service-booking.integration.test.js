@@ -690,6 +690,23 @@ describe("Service Booking API integration", () => {
         .send({ status: "cancelled", note: "Integration test cancellation." })
         .expect(200);
 
+      // Repeated administrative retries during the active refund lease must not
+      // create another gateway request or rotate the persisted provider key.
+      const Payment = (await import("../src/models/Payment.js")).default;
+      const refundBeforeRetry = await Payment.findOne({ booking: bookingId }).lean();
+      expect(refundBeforeRetry.status).toBe("refund_pending");
+      const refundKey = refundBeforeRetry.refundIdempotencyKey;
+      const refundRetryResponses = await Promise.all([1, 2].map(() => request(app)
+        .post(`/api/v1/payments/admin/bookings/${bookingId}/refund/retry`)
+        .set("Authorization", `Bearer ${adminToken}`)));
+      expect(refundRetryResponses.map((response) => response.status)).toEqual([202, 202]);
+      expect(fetchMock.mock.calls.filter(([url, options]) => (
+        String(url).endsWith(`/payments/${paymentId}/refund`) && options?.method === "POST"
+      ))).toHaveLength(1);
+      const refundAfterRetry = await Payment.findOne({ booking: bookingId }).lean();
+      expect(refundAfterRetry.refundIdempotencyKey).toBe(refundKey);
+      expect(refundAfterRetry.status).toBe("refund_pending");
+
       const rawBody = JSON.stringify({
         event: "refund.processed",
         payload: { refund: { entity: { id: refundId, payment_id: paymentId, status: "processed" } } }
@@ -746,7 +763,10 @@ describe("Service Booking API integration", () => {
         .set("x-razorpay-event-id", concurrentEventId)
         .set("x-razorpay-signature", concurrentSignature)
         .send(concurrentRawBody)));
-      expect(deliveries.map((response) => response.status)).toEqual([200, 200]);
+      expect(deliveries.every((response) => [200, 503].includes(response.status))).toBe(true);
+      expect(deliveries.some((response) => response.status === 200)).toBe(true);
+      const inFlightDelivery = deliveries.find((response) => response.status === 503);
+      if (inFlightDelivery) expect(inFlightDelivery.headers["retry-after"]).toBe("30");
 
       const RazorpayWebhookEvent = (await import("../src/models/RazorpayWebhookEvent.js")).default;
       const processedEvent = await RazorpayWebhookEvent.findOne({ eventId: concurrentEventId });
