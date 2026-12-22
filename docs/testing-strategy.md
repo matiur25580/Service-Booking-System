@@ -82,4 +82,15 @@ The booking integration suite now also exercises:
 
 `booking-events.test.js` verifies booking events target only the customer/provider private user rooms, provider location events target only the customer room, and booking status payloads do not include provider coordinates.
 
-The rate limiter currently uses express-rate-limit's in-memory store. It is appropriate as a single-process baseline only; configure a shared Redis-backed store before running multiple API instances. These tests verify event routing helpers, not a live Socket.IO handshake or multi-node delivery. A real Socket.IO client/server integration test and staging verification remain release tasks.
+The rate limiter currently uses express-rate-limit's in-memory store. It is appropriate as a single-process baseline only; configure a shared Redis-backed store before running multiple API instances. These helper tests are complemented by `socket.integration.test.js`, which starts a real Socket.IO server over an ephemeral HTTP server and connects real `socket.io-client` clients. It verifies valid and rejected credentials, inactive-user rejection, token-expiry disconnect, server-derived private room membership, participant-only booking events, customer-only provider-location events, and room cleanup after disconnect. The suite uses an ephemeral MongoDB replica set for real user lookups; it does not prove multi-node delivery or hosted staging behavior.
+
+
+## Real Socket.IO integration tests
+
+Run the real transport/authentication suite with:
+
+```bash
+npm test --workspace=server -- --runInBand socket.integration.test.js
+```
+
+The test suite uses WebSocket transport and an ephemeral HTTP server. It does not mock Socket.IO server behavior or user lookup. It verifies the server-side authentication middleware and room/event isolation. Multi-instance delivery still requires a shared Socket.IO adapter (for example, Redis) and a separate multi-node staging test.
