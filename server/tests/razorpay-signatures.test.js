@@ -1,4 +1,4 @@
-import { jest } from "@jest/globals";
+import { createHmac } from "node:crypto";
 import { createPaymentSignature, verifyPaymentSignature, verifyWebhookSignature } from "../src/utils/razorpay-signatures.js";
 
 describe("Razorpay signature verification", () => {
@@ -29,14 +29,12 @@ describe("Razorpay signature verification", () => {
     })).toBe(false);
   });
 
-  test("accepts the exact raw webhook body", () => {
+  test("accepts the exact raw webhook body and rejects modified bytes", () => {
     const rawBody = Buffer.from('{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_test"}}}}');
-    const signature = createPaymentSignature("ignored", "ignored", secret);
-    const webhookSignature = (await import("node:crypto")).createHmac("sha256", secret).update(rawBody).digest("hex");
+    const signature = createHmac("sha256", secret).update(rawBody).digest("hex");
 
-    expect(verifyWebhookSignature({ rawBody, signature: webhookSignature, secret })).toBe(true);
-    expect(verifyWebhookSignature({ rawBody: Buffer.from(rawBody.toString() + " "), signature: webhookSignature, secret })).toBe(false);
-    expect(verifyWebhookSignature({ rawBody: rawBody.toString(), signature: webhookSignature, secret })).toBe(false);
-    expect(signature).toHaveLength(64);
+    expect(verifyWebhookSignature({ rawBody, signature, secret })).toBe(true);
+    expect(verifyWebhookSignature({ rawBody: Buffer.from(rawBody.toString() + " "), signature, secret })).toBe(false);
+    expect(verifyWebhookSignature({ rawBody: rawBody.toString(), signature, secret })).toBe(false);
   });
 });
