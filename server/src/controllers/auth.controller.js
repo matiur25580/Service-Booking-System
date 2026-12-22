@@ -4,8 +4,18 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   createAccessToken,
   createRefreshToken,
-  hashRefreshToken
+  hashRefreshToken,
+  createAdminMfaChallengeToken,
+  verifyAdminMfaChallengeToken
 } from "../utils/tokens.js";
+import {
+  createAdminMfaProvisioningUri,
+  decryptAdminMfaSecret,
+  encryptAdminMfaSecret,
+  generateAdminMfaSecret,
+  hashAdminMfaChallenge,
+  verifyAdminTotp
+} from "../utils/admin-mfa.js";
 
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const cookieOptions = () => ({
@@ -74,12 +84,165 @@ export const login = asyncHandler(async (req, res) => {
   if (!user.isActive) {
     return res.status(403).json({ success: false, message: "This account is inactive." });
   }
+  if (user.role === "admin" && user.adminMfaEnabledAt) {
+    const challengeToken = createAdminMfaChallengeToken(user._id);
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { adminMfaChallengeHash: hashAdminMfaChallenge(challengeToken) } }
+    );
+    return res.status(200).json({
+      success: true,
+      mfaRequired: true,
+      data: { challengeToken, expiresInSeconds: 300 }
+    });
+  }
+
   const { refreshToken, accessToken } = await issueSession(user, req);
   res.cookie("refreshToken", refreshToken, cookieOptions());
   return res.status(200).json({
     success: true,
     message: "Login successful.",
     data: { user: publicUser(user), accessToken }
+  });
+});
+
+export const beginAdminMfaEnrollment = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select("+password");
+  if (!user || user.role !== "admin" || !user.isActive) {
+    return res.status(403).json({ success: false, message: "Administrator access is required." });
+  }
+  if (!(await user.comparePassword(req.validated.body.password))) {
+    return res.status(401).json({ success: false, message: "Password confirmation failed." });
+  }
+  if (user.adminMfaEnabledAt) {
+    return res.status(409).json({ success: false, message: "Administrator MFA is already enabled." });
+  }
+
+  const secret = generateAdminMfaSecret();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  await User.updateOne(
+    { _id: user._id, adminMfaEnabledAt: null },
+    {
+      $set: {
+        adminMfaPendingSecretEncrypted: encryptAdminMfaSecret(secret),
+        adminMfaPendingExpiresAt: expiresAt
+      }
+    }
+  );
+
+  return res.status(200).json({
+    success: true,
+    message: "Add this authenticator to your app, then confirm with a current code.",
+    data: {
+      secret,
+      provisioningUri: createAdminMfaProvisioningUri(secret, user.email),
+      expiresAt
+    }
+  });
+});
+
+export const confirmAdminMfaEnrollment = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id)
+    .select("+password +adminMfaPendingSecretEncrypted");
+  if (!user || user.role !== "admin" || !user.isActive) {
+    return res.status(403).json({ success: false, message: "Administrator access is required." });
+  }
+  if (!(await user.comparePassword(req.validated.body.password))) {
+    return res.status(401).json({ success: false, message: "Password confirmation failed." });
+  }
+  if (!user.adminMfaPendingSecretEncrypted
+    || !user.adminMfaPendingExpiresAt
+    || user.adminMfaPendingExpiresAt <= new Date()) {
+    return res.status(409).json({ success: false, message: "MFA enrollment has expired. Start enrollment again." });
+  }
+
+  const secret = decryptAdminMfaSecret(user.adminMfaPendingSecretEncrypted);
+  const verifiedStep = verifyAdminTotp(secret, req.validated.body.code);
+  if (verifiedStep === null) {
+    return res.status(400).json({ success: false, message: "The authenticator code is invalid or expired." });
+  }
+
+  const now = new Date();
+  const enabled = await User.updateOne(
+    {
+      _id: user._id,
+      adminMfaEnabledAt: null,
+      adminMfaPendingExpiresAt: { $gt: now },
+      adminMfaPendingSecretEncrypted: user.adminMfaPendingSecretEncrypted
+    },
+    {
+      $set: {
+        adminMfaSecretEncrypted: user.adminMfaPendingSecretEncrypted,
+        adminMfaEnabledAt: now,
+        adminMfaLastUsedStep: verifiedStep,
+        adminMfaChallengeHash: null
+      },
+      $unset: {
+        adminMfaPendingSecretEncrypted: 1,
+        adminMfaPendingExpiresAt: 1
+      }
+    }
+  );
+  if (!enabled.modifiedCount) {
+    return res.status(409).json({ success: false, message: "MFA enrollment changed; start again." });
+  }
+
+  await RefreshSession.updateMany(
+    { user: user._id, revokedAt: null },
+    { $set: { revokedAt: now } }
+  );
+  clearRefreshCookie(res);
+  return res.status(200).json({
+    success: true,
+    message: "Administrator MFA enabled. Sign in again using your authenticator code."
+  });
+});
+
+export const verifyAdminMfaLogin = asyncHandler(async (req, res) => {
+  let challenge;
+  try {
+    challenge = verifyAdminMfaChallengeToken(req.validated.body.challengeToken);
+  } catch {
+    return res.status(401).json({ success: false, message: "MFA challenge is invalid or expired." });
+  }
+
+  const user = await User.findById(challenge.sub)
+    .select("+adminMfaSecretEncrypted +adminMfaChallengeHash");
+  if (!user || user.role !== "admin" || !user.isActive
+    || !user.adminMfaEnabledAt || !user.adminMfaSecretEncrypted) {
+    return res.status(401).json({ success: false, message: "MFA challenge is invalid or expired." });
+  }
+
+  const secret = decryptAdminMfaSecret(user.adminMfaSecretEncrypted);
+  const verifiedStep = verifyAdminTotp(secret, req.validated.body.code);
+  if (verifiedStep === null) {
+    return res.status(401).json({ success: false, message: "Authenticator code is invalid." });
+  }
+
+  const authenticatedUser = await User.findOneAndUpdate(
+    {
+      _id: user._id,
+      role: "admin",
+      isActive: true,
+      adminMfaEnabledAt: { $ne: null },
+      adminMfaChallengeHash: hashAdminMfaChallenge(req.validated.body.challengeToken),
+      adminMfaLastUsedStep: { $lt: verifiedStep }
+    },
+    {
+      $set: { adminMfaChallengeHash: null, adminMfaLastUsedStep: verifiedStep }
+    },
+    { new: true }
+  );
+  if (!authenticatedUser) {
+    return res.status(401).json({ success: false, message: "MFA challenge or authenticator code has already been used." });
+  }
+
+  const { refreshToken, accessToken } = await issueSession(authenticatedUser, req);
+  res.cookie("refreshToken", refreshToken, cookieOptions());
+  return res.status(200).json({
+    success: true,
+    message: "Administrator login successful.",
+    data: { user: publicUser(authenticatedUser), accessToken }
   });
 });
 
