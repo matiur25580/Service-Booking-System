@@ -37,12 +37,11 @@ const booking = {
   status: "pending"
 };
 
-async function installRoleApi(page, role, options = {}) {
+async function installRoleApi(page, role) {
   const user = role === "admin" ? ADMIN : PROVIDER;
   let serviceCreated = false;
   let bookingStatus = "pending";
   let serviceApproved = false;
-  let availabilityCreated = false;
 
   await page.route(API, async (route) => {
     const request = route.request();
@@ -72,7 +71,6 @@ async function installRoleApi(page, role, options = {}) {
       return json(201, { success: true, message: "Service submitted for admin review.", data: { service: pendingService } });
     }
     if (path === "/availability" && method === "POST") {
-      availabilityCreated = true;
       return json(201, { success: true, message: "Availability slots created.", data: { createdCount: 4, slotMinutes: 15 } });
     }
     if (path === `/bookings/${BOOKING_ID}/status` && method === "PATCH") {
