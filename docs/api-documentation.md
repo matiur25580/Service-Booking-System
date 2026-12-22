@@ -135,7 +135,7 @@ Notification records contain a type, concise title/message, booking reference, s
 
 A unique recipient/dedupe-key index prevents duplicate inbox records for the same outbox event and recipient. The booking transaction atomically persists the booking, outbox event, and inbox records. Socket.IO remains the low-latency live update path; clients can use the inbox API to recover history after reconnecting.
 
-Current scope includes booking-created, booking-status-updated, and reschedule-request/decision notifications for customer/provider participants. Email/push channels, notification preferences, retention/archival jobs, a frontend notification bell/page, and explicit recipient-device acknowledgement are not yet implemented. The outbox's delivered state still means server-side Socket.IO publication, not device display.
+Current scope includes booking-created, booking-status-updated, and reschedule-request/decision notifications for customer/provider participants. `GET /notifications/preferences` returns the authenticated account's settings; `PATCH /notifications/preferences` accepts `{ "realtimeBookingToasts": true | false }`. Live booking pop-up alerts default to enabled and are applied by the realtime client. Turning pop-ups off does not delete, suppress, or change the durable inbox history. Preferences are private to the authenticated account. Email/push channels, quiet hours, retention/archival jobs, and explicit recipient-device acknowledgement remain future work. The outbox's delivered state still means server-side Socket.IO publication, not device display.
 
 ## Real-time booking events (Socket.IO)
 
