@@ -23,7 +23,7 @@ Refund requests reuse a persisted provider idempotency key and an atomic claim/l
 Razorpay webhook event IDs are unique. The receiver verifies the signature against the raw request body and atomically claims an event before applying its business effect.
 
 - Processed event IDs are acknowledged as duplicates without reapplying effects.
-- Concurrent deliveries observe the active processing lease and are acknowledged without starting a second worker.
+- Concurrent deliveries that encounter an event with an active processing lease receive HTTP 503 with `Retry-After: 30`, asking the payment provider to redeliver instead of acknowledging unfinished work. The receiver does not start a second worker.
 - Failed events can be retried.
 - A processing lease can be reclaimed after five minutes if a worker crashes.
 - Payment state updates remain conditional and payment/refund operations retain their own idempotency safeguards.
