@@ -52,8 +52,8 @@ export default function AdminMfaSettings({ user, accessToken }) {
       setSetup(null);
       setPassword("");
       setCode("");
-      setMessage("Administrator MFA is enabled. Sign in again to continue.");
-      await logout();
+      setMessage("Administrator MFA is enabled. Wait for your authenticator to rotate to a new code, then sign in again.");
+      await logout().catch(() => null);
       router.replace("/login");
     } catch (requestError) {
       setError(requestError.message);
