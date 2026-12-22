@@ -67,7 +67,7 @@ The latest verified GitHub Actions run should be treated as evidence only for th
    - Templates, localization, quiet hours, opt-outs, and abuse/report controls.
 
 7. **Booking lifecycle improvements**
-   - Customer rescheduling with atomic release-and-reserve semantics and a 12-hour cutoff is implemented on `feat/booking-rescheduling-workflow`; approval rechecks availability inside a MongoDB transaction. Remaining work: configurable policies, customer/provider messaging, and calendar integration.
+   - Customer rescheduling with atomic release-and-reserve semantics and a 12-hour cutoff is implemented on `main`; approval rechecks availability inside a MongoDB transaction. Remaining work: configurable policies, customer/provider messaging, and calendar integration.
    - Recurring bookings, waitlists, cancellation policies, no-show tracking, and provider/customer dispute workflow.
    - Attachments and before/after service evidence with private access, malware scanning, and retention rules.
    - Booking SLA timers and escalation policies.
