@@ -49,6 +49,8 @@ Tune thresholds after collecting a representative staging baseline. These are st
 | In-flight requests | Sustained growth without recovery | Check blocked downstream calls and event-loop pressure |
 | Memory | RSS > 80% of the container memory limit | Inspect heap trend, recent traffic, and memory growth |
 | Readiness | /api/v1/health/ready fails for 2 consecutive checks | Check MongoDB and configured Redis availability |
+| Queue backlog | Oldest pending outbox age > 300 seconds | Inspect worker availability, Redis health, and recovery scans |
+| Dead letters | notification_outbox_events{status="dead_letter"} > 0 | Inspect event error, then replay only after confirming the cause is transient |
 
 Avoid paging on a single transient sample. Route alerts to a monitored channel with an owner and documented escalation path.
 
