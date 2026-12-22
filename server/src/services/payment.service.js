@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
 import Payment from "../models/Payment.js";
 import { razorpayRequest } from "../config/razorpay.js";
@@ -112,10 +111,10 @@ export const initiateFullRefundForBooking = async (bookingId) => {
   if (!booking || !["cancelled", "rejected"].includes(booking.status)) return { skipped: true };
 
   let payment = await Payment.findOne({ booking: booking._id });
+  if (payment?.status === "refunded") return { payment, alreadyRefunded: true };
   if (!payment || !["captured", "refund_pending"].includes(payment.status) || !payment.razorpayPaymentId) {
     return { skipped: true, reason: "No captured payment is available to refund." };
   }
-  if (payment.status === "refunded") return { payment, alreadyRefunded: true };
 
   const now = new Date();
   const leaseCutoff = new Date(now.getTime() - 120000);
@@ -195,4 +194,3 @@ export const refundBookingPaymentIfEligible = async (bookingId) => (
   initiateFullRefundForBooking(bookingId)
 );
 
-export const isValidObjectId = (value) => mongoose.isValidObjectId(value);
