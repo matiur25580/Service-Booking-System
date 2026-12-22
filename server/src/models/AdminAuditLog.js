@@ -7,10 +7,11 @@ const adminAuditLogSchema = new mongoose.Schema({
     required: true,
     enum: [
       "service.approved", "service.rejected",
-      "provider.verification_approved", "provider.verification_rejected"
+      "provider.verification_approved", "provider.verification_rejected",
+      "notification_outbox.replay_requested"
     ]
   },
-  targetType: { type: String, required: true, enum: ["Service", "ProviderVerification"] },
+  targetType: { type: String, required: true, enum: ["Service", "ProviderVerification", "NotificationOutboxEvent"] },
   targetId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
   metadata: { type: mongoose.Schema.Types.Mixed, default: {} }
 }, { timestamps: true });

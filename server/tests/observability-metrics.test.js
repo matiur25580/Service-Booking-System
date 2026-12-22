@@ -4,7 +4,9 @@ import request from "supertest";
 import {
   metricsAccess,
   metricsMiddleware,
-  renderPrometheusMetrics
+  renderPrometheusMetrics,
+  setNotificationQueueMetrics,
+  recordNotificationJobFailure
 } from "../src/observability/metrics.js";
 
 describe("Prometheus observability metrics", () => {
@@ -34,6 +36,23 @@ describe("Prometheus observability metrics", () => {
     expect(metrics).toContain("http_request_duration_seconds_bucket");
     expect(metrics).not.toContain("private-user-id");
     expect(metrics).toContain("process_heap_used_bytes");
+  });
+
+  it("exposes bounded-cardinality notification queue and outbox metrics", () => {
+    setNotificationQueueMetrics({
+      jobs: { waiting: 4, active: 2, failed: 1 },
+      outbox: { pending: 3, delivered: 18, dead_letter: 1 },
+      oldestPendingAgeSeconds: 42
+    });
+    recordNotificationJobFailure();
+
+    const metrics = renderPrometheusMetrics();
+    expect(metrics).toContain('booking_notification_jobs{state="waiting"} 4');
+    expect(metrics).toContain('booking_notification_jobs{state="failed"} 1');
+    expect(metrics).toContain('notification_outbox_events{status="dead_letter"} 1');
+    expect(metrics).toContain("notification_outbox_oldest_pending_age_seconds 42");
+    expect(metrics).toContain("booking_notification_job_failures_total 1");
+    expect(metrics).not.toContain("booking-outbox-");
   });
 
   it("hides the metrics endpoint when no access token is configured", async () => {

@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { getAdminDashboard, listAdminUsers, listAdminAuditLogs } from "../controllers/admin.controller.js";
+import { getNotificationQueueHealth, listNotificationDeadLetters, replayNotificationDeadLetter } from "../controllers/notification-outbox.controller.js";
+import { notificationOutboxIdSchema, notificationOutboxListSchema } from "../validators/notification-outbox.validators.js";
 import {
   listProviderVerifications,
   reviewProviderVerification
@@ -28,6 +30,9 @@ router.use(authenticate, authorize("admin"));
 router.get("/dashboard", getAdminDashboard);
 router.get("/users", validate(userListSchema), listAdminUsers);
 router.get("/audit-logs", validate(userListSchema), listAdminAuditLogs);
+router.get("/notification-queue", getNotificationQueueHealth);
+router.get("/notification-outbox/dead-letters", validate(notificationOutboxListSchema), listNotificationDeadLetters);
+router.post("/notification-outbox/dead-letters/:id/replay", validate(notificationOutboxIdSchema), replayNotificationDeadLetter);
 router.get("/provider-verifications", validate(providerVerificationListSchema), listProviderVerifications);
 router.patch("/provider-verifications/:id/review", validate(providerVerificationReviewSchema), reviewProviderVerification);
 
