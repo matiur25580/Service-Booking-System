@@ -23,6 +23,25 @@ const bookingSchema = new mongoose.Schema({
     index: true
   },
   cancellationReason: { type: String, trim: true, maxlength: 500, default: null },
+  rescheduleRequest: {
+    requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    originalStartAt: { type: Date, default: null },
+    requestedStartAt: { type: Date, default: null },
+    requestedEndAt: { type: Date, default: null },
+    requestedAt: { type: Date, default: null },
+    status: { type: String, enum: ["pending", "approved", "rejected", "withdrawn"], default: null },
+    respondedAt: { type: Date, default: null },
+    responseNote: { type: String, trim: true, maxlength: 500, default: null }
+  },
+  rescheduleHistory: [{
+    fromStartAt: { type: Date, required: true },
+    toStartAt: { type: Date, required: true },
+    requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    respondedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    decision: { type: String, enum: ["approved", "rejected", "withdrawn"], required: true },
+    note: { type: String, trim: true, maxlength: 500, default: null },
+    changedAt: { type: Date, default: Date.now }
+  }],
   providerLocation: {
     latitude: { type: Number, min: -90, max: 90 },
     longitude: { type: Number, min: -180, max: 180 },

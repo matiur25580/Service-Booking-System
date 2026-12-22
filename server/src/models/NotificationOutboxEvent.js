@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const notificationOutboxEventSchema = new mongoose.Schema({
   eventName: {
     type: String,
-    enum: ["booking:created", "booking:status_updated"],
+    enum: ["booking:created", "booking:status_updated", "booking:reschedule_updated"],
     required: true
   },
   recipientIds: {

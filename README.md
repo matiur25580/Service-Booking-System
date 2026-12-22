@@ -2,7 +2,7 @@
 
 A real-time, role-based local services marketplace and field-service coordination platform. It connects customers with independent professionals while giving providers and administrators purpose-built workspaces for bookings, availability, service quality, and operational oversight.
 
-> **Project status & evidence boundary** — The repository contains implemented customer, provider, and admin workflows, transactional booking controls, authenticated Socket.IO events, provider location sharing, reviews, moderation, audit records, automated tests, and a Render staging Blueprint. The Redis/BullMQ distributed-reliability work is currently on **`feat/redis-distributed-reliability` (PR #1)** and is not part of `main` until reviewed and merged. CI success is not the same as a verified hosted staging deployment. The dashboard images below are explicitly illustrative concepts, not screenshots captured from a running deployment.
+> **Project status & evidence boundary** — The repository contains implemented customer, provider, and admin workflows, transactional booking controls, authenticated Socket.IO events, provider location sharing, reviews, moderation, audit records, automated tests, and a Render staging Blueprint. Redis/BullMQ distributed reliability, durable notifications, enterprise hardening, and Razorpay order/refund workflows are merged into `main`. Booking rescheduling is being delivered in a separate reviewed feature branch. CI success does not prove a hosted staging deployment or a real Razorpay Test Mode transaction. CI success is not the same as a verified hosted staging deployment. The dashboard images below are explicitly illustrative concepts, not screenshots captured from a running deployment.
 
 ## Contents
 
@@ -44,6 +44,7 @@ The product separates the customer-facing marketplace from provider operational 
 - Inspect service details, provider information, price, duration, and available start times.
 - Submit a booking request after selecting a valid available time.
 - View booking history and status progression.
+- Request a new appointment time for a confirmed booking; the provider approves or declines, with atomic slot replacement on approval.
 - Track a provider during eligible active bookings when the provider has explicitly enabled location sharing.
 - Submit a review for completed work, subject to API-side eligibility and duplicate-review rules.
 
@@ -53,6 +54,7 @@ The product separates the customer-facing marketplace from provider operational 
 - Maintain service pricing and duration.
 - Publish weekly availability windows.
 - Review incoming bookings and perform permitted lifecycle transitions.
+- Review and approve or decline customer reschedule requests without losing the original appointment reservation.
 - Start and stop GPS sharing for eligible active bookings.
 - Review booking activity and earnings summary surfaces where available in the UI.
 
@@ -63,15 +65,14 @@ The product separates the customer-facing marketplace from provider operational 
 - Enforce role-specific access at the API boundary.
 - Keep privileged admin account provisioning outside public registration.
 
-### Distributed reliability candidate (PR #1)
-The open Redis reliability candidate adds:
-- Redis-backed shared rate-limit counters for authentication, registration, refresh, and provider-location endpoints.
-- Socket.IO Redis adapter for private-room broadcasts across API instances.
-- MongoDB transactional notification outbox with BullMQ workers.
-- Bounded retries, exponential backoff, stable event IDs, dead-letter state, and pending-event recovery.
-- Redis integration coverage for shared counters, two-node Socket.IO fanout, and outbox delivery.
+### Distributed reliability and payment operations
+- Redis-backed shared rate limits and Socket.IO Redis adapter for multi-instance deployments.
+- MongoDB transactional notification outbox with BullMQ workers, bounded retries, exponential backoff, dead-letter state, and pending-event recovery.
+- Durable participant-scoped notification inbox with unread counts and mark-read operations.
+- Razorpay Test Mode integration: server-priced orders, Checkout signature verification, signed webhook processing, duplicate-event protection, and full-refund workflow.
+- Payment and notification workflows include idempotency and reconciliation boundaries.
 
-**Important:** this work is currently proposed in PR #1 and must not be described as merged into `main`. Outbox `delivered` means server-side Socket.IO publication, not recipient-device acknowledgement or display. A durable in-app notification inbox and operator replay interface remain future work.
+**Delivery boundary:** outbox `delivered` means server-side Socket.IO publication, not recipient-device acknowledgement or display. Razorpay credentials, webhook setup, and a real Test Mode transaction must be configured and verified in staging before any production payment release.
 
 ## Role-based workspaces
 
@@ -98,7 +99,8 @@ The frontend may guide users to the appropriate workspace, but authorization is 
 | Validation | Zod | Request body, parameter, and query validation |
 | Testing | Jest, Supertest, mongodb-memory-server, Playwright | Unit, API integration, and browser journey verification |
 | Delivery | GitHub Actions, Render Blueprint | CI checks and staging infrastructure definition |
-| Candidate reliability | Redis, Socket.IO Redis adapter, BullMQ | Shared limits, multi-instance events, background outbox delivery (PR #1) |
+| Reliability | Redis, Socket.IO Redis adapter, BullMQ | Shared limits, multi-instance events, durable outbox delivery |
+| Payments | Razorpay | Server-priced orders, signed webhooks, full-refund workflow (Test Mode staging verification required) |
 
 ### High-level request flow
 
@@ -110,9 +112,11 @@ Express API  ---- request validation / authentication / RBAC
    |
    +---- MongoDB (source of truth, transactions, unique indexes)
    |
-   +---- Redis (candidate branch: shared rate limits + Socket.IO adapter)
+   +---- Redis (shared rate limits + Socket.IO adapter)
    |
-   +---- BullMQ worker (candidate branch: notification outbox delivery)
+   +---- BullMQ worker (durable notification outbox delivery)
+   |
+   +---- Razorpay API (orders, payment verification, refunds)
 ```
 
 ## Repository structure
@@ -179,7 +183,7 @@ Cancellation and provider rejection are handled through separate permitted trans
 - Browser geolocation requires user permission and production HTTPS.
 
 ### Notification delivery boundary
-On the Redis/BullMQ candidate branch, notification records are written to a MongoDB outbox in the booking transaction and delivered through a worker. Retries and dead-letter state improve recovery, but a Socket.IO emit is not proof that a recipient device displayed the message. A durable notification inbox, unread state, replay controls, and delivery acknowledgement are future enhancements.
+Notification records are written to a MongoDB outbox in the booking transaction and delivered through a worker. Retries and dead-letter state improve recovery, but a Socket.IO emit is not proof that a recipient device displayed the message. The durable notification inbox stores booking and reschedule events with unread state. Device-level delivery acknowledgement and customer-controlled notification preferences remain future enhancements.
 
 ## Security and trust
 
@@ -192,7 +196,7 @@ On the Redis/BullMQ candidate branch, notification records are written to a Mong
 - Provider ownership is verified in database queries, not trusted from request payloads.
 - Sensitive booking and location events use server-derived private rooms.
 - Location visibility is restricted to the customer on the active booking.
-- Authentication and location endpoints have rate limits; shared Redis counters are available on the candidate branch when configured.
+- Authentication and location endpoints use shared Redis counters when `REDIS_URL` is configured; the process-local fallback is for single-process development.
 - Secrets belong in environment configuration or a secret manager, never in source control or README examples.
 
 **Production hardening still recommended:** MFA for privileged users, provider identity/credential verification, stronger abuse and fraud controls, security monitoring, dependency/SBOM policy, external penetration testing, and documented data-retention procedures.
@@ -204,7 +208,7 @@ On the Redis/BullMQ candidate branch, notification records are written to a Mong
 - Supertest API integration tests use an ephemeral MongoDB replica set through mongodb-memory-server.
 - Integration coverage includes authentication and refresh rotation, service moderation, audit creation, booking concurrency, booking lifecycle, durable customer/provider notification history, unread counts, mark-read ownership isolation, mark-all-read, duplicate-review prevention, slot release, provider-location ownership, rate limits, and location clearing.
 - Real Socket.IO client/server tests cover authenticated handshakes, expired/rejected credentials, private-room membership, participant-only booking events, customer-only location events, and disconnect cleanup.
-- Candidate PR #1 adds Redis integration tests for cross-instance rate limits, multi-node Socket.IO fanout, and BullMQ outbox delivery.
+- Redis integration tests cover cross-instance rate limits, multi-node Socket.IO fanout, and BullMQ outbox delivery when a Redis test service is configured.
 
 ### Frontend
 - Next.js production build is part of CI.
@@ -343,9 +347,9 @@ Never commit real credentials. Use local `.env` files for development and the ho
 | `JWT_ACCESS_EXPIRES_IN` | API | Access-token lifetime (example: `15m`) |
 | `CLIENT_URL` | API | Exact allowed frontend origin for CORS |
 | `NEXT_PUBLIC_API_URL` | Frontend | API origin, without the `/api/v1` suffix |
-| `REDIS_URL` | API, candidate branch | Private Redis/Valkey connection URL for shared limits, Socket.IO adapter, and BullMQ |
+| `REDIS_URL` | API | Private Redis/Valkey connection URL for shared limits, Socket.IO adapter, and BullMQ |
 
-The frontend API client appends `/api/v1` to `NEXT_PUBLIC_API_URL`. Do not include that suffix in the environment value. Redis is optional for single-process development; do not horizontally scale the candidate API until a shared private Redis endpoint is configured.
+The frontend API client appends `/api/v1` to `NEXT_PUBLIC_API_URL`. Do not include that suffix in the environment value. Redis is optional for single-process development; do not horizontally scale the API until a shared private Redis endpoint is configured.
 
 ## API overview
 
@@ -357,7 +361,8 @@ Base path: `/api/v1`
 | Categories | `GET/POST /categories`, `PATCH/DELETE /categories/:id` |
 | Services | `GET /services`, `GET /services/:id`, `GET /services/mine`, service create/update/delete |
 | Availability | `GET/POST /availability`, `GET /availability/mine`, `DELETE /availability/:id` |
-| Bookings | `POST /bookings`, `GET /bookings/mine`, booking status and location endpoints |\n| Notifications | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` |
+| Bookings | `POST /bookings`, `GET /bookings/mine`, status, reschedule request/response/withdrawal, and location endpoints |
+| Notifications | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/:id/read`, `PATCH /notifications/read-all` |
 | Reviews | `POST /reviews`, `GET /reviews?serviceId=...`, provider review query |
 | Admin | `GET /admin/dashboard`, `GET /admin/users`, `GET /admin/audit-logs` |
 
@@ -371,7 +376,7 @@ Before staging deployment:
 1. Configure a MongoDB replica-set database and secure `MONGODB_URI` in the hosting dashboard.
 2. Set the exact frontend origin in API `CLIENT_URL`.
 3. Set the API origin in frontend `NEXT_PUBLIC_API_URL`.
-4. On the Redis candidate branch, configure a private `REDIS_URL` before enabling multi-instance behavior.
+4. Configure a private `REDIS_URL` before enabling multi-instance behavior.
 5. Review the proposed Blueprint resources and environment keys.
 6. Deploy only after the authorized project owner explicitly approves the deployment.
 7. Run the read-only staging smoke test and verify real customer/provider/admin flows.
@@ -393,13 +398,15 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 | Priority | Capability | Why it matters | Status |
 | --- | --- | --- | --- |
 | P0 | Staging readiness, secrets, health checks, recovery runbooks | Establish a verifiable release foundation | In progress / blocked by external configuration |
-| P0 | Redis shared limits, multi-node Socket.IO, durable notification outbox | Improve distributed reliability | Implemented on open PR #1; not merged |
+| P0 | Redis shared limits, multi-node Socket.IO, durable notification outbox | Improve distributed reliability | Merged into main; staging Redis verification remains |
 | P0 | Queue metrics, dead-letter review/replay, tracing, alerting | Make background delivery supportable | Planned |
-| P1 | Durable notification inbox API, unread state, recipient isolation and idempotent read operations | Recover booking history after missed real-time events | Implemented on open PR #1; frontend inbox UI and device acknowledgement planned |
+| P1 | Durable notification inbox API, unread state, recipient isolation and idempotent read operations | Recover booking history after missed real-time events | Implemented; device acknowledgement and preferences remain planned |
 | P1 | Provider verification, credential expiry, trust and safety workflows | Improve marketplace quality and customer confidence | Planned |
-| P1 | Disputes, refunds, cancellation policy, service evidence and support cases | Support real-world service operations | Planned |
+| P1 | Booking reschedule request/approval with transactional slot replacement | Support schedule changes without double-booking or losing the original slot | Implemented in this feature branch; CI verification pending |
+| P1 | Disputes, cancellation policy, service evidence and support cases | Support real-world service operations | Planned |
 | P1 | Fine-grained permissions, admin MFA, session/device management | Strengthen privileged access | Planned |
-| P2 | Payment gateway, webhook signature verification, idempotency, immutable ledger, refunds and provider payouts | Enable commercial transactions safely | Planned |
+| P2 | Razorpay order verification, signed webhooks, idempotent full refunds | Enable commercial transactions safely | Implemented; real Test Mode verification pending |
+| P2 | Provider payouts, immutable financial ledger, reconciliation and settlement reports | Support provider settlements safely | Planned |
 | P2 | Provider performance analytics, SLA reporting, cohort and demand insights | Improve operational decisions | Planned |
 | P2 | Multi-region readiness, backup restore drills, capacity tests and SLOs | Prepare for scale with measurable reliability | Planned |
 | P3 | Multi-tenancy for business accounts, teams, branches and scoped data access | Support larger service organizations | Planned |
@@ -410,14 +417,14 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 ## Known limitations and verification status
 
 - The current main-branch baseline and the PR candidate score are separate; candidate improvements must not be attributed to main before merge.
-- PR #1 is open and unmerged. Review and merge require explicit project-owner approval.
+- The booking rescheduling feature is proposed on `feat/booking-rescheduling-workflow`; it is not part of `main` until its pull request is reviewed and merged.
 - A hosted staging deployment and live staging smoke test have not been verified.
 - MongoDB staging credentials and connection configuration must be provided securely by the project owner.
 - The illustrative dashboard gallery is not evidence of live UI implementation or production data.
 - Playwright browser tests mock API responses; they do not prove live staging integration.
 - Redis Free resources are not suitable as durable production queue infrastructure; confirm persistence, capacity, and paid-plan cost before production use.
-- BullMQ outbox delivery is at-least-once at the server-side publish boundary; durable booking notification history is implemented on PR #1, while frontend inbox UI and recipient-device acknowledgement remain future work.
-- Payment processing, refunds, payouts, provider identity verification, MFA, full observability, and multi-tenant business accounts remain roadmap items.
+- BullMQ outbox delivery is at-least-once at the server-side publish boundary; the durable inbox stores booking and reschedule history, but does not claim recipient-device acknowledgement.
+- Provider payouts, provider identity verification, MFA, full observability, and multi-tenant business accounts remain roadmap items. Razorpay Test Mode implementation exists, but a real staging transaction/webhook run remains pending.
 
 ## Documentation
 

@@ -72,6 +72,17 @@ Customer only. Request body fields: serviceId and startAt. The service duration 
 ### GET /bookings/mine
 Customer/provider only. Returns the authenticated user's bookings with pagination and optional status filter.
 
+### POST /bookings/:id/reschedule
+Customer who owns a confirmed booking only. Body: `{ "startAt": "2027-02-10T10:00:00.000Z", "reason": "Optional note" }`. The requested start must be at least 12 hours in the future, aligned to a 15-minute boundary, and currently available for the full service duration. This is a request, not an immediate booking change: the original appointment remains reserved until provider approval. The request itself does not hold the proposed inventory, so availability is rechecked during approval.
+
+### PATCH /bookings/:id/reschedule
+Assigned provider only. Body: `{ "decision": "approve" | "reject", "note": "Optional response" }`. Approval atomically reserves every requested slot, releases every original slot, and updates the booking's start/end time in one MongoDB transaction. If another customer takes the requested time before approval, the API returns HTTP 409 and leaves the original booking and slots unchanged. Rejection leaves the original appointment unchanged.
+
+### DELETE /bookings/:id/reschedule
+Customer who owns the booking only. Withdraws a pending request. The original appointment remains reserved.
+
+Rescheduling is available only while a booking is confirmed and at least 12 hours before the original appointment. A customer can have only one pending request per booking. Decisions and prior changes are retained in `rescheduleHistory`. Request and decision events create participant-scoped inbox notifications and durable outbox events. Rescheduling does not change the agreed service price or payment state.
+
 ### PATCH /bookings/:id/status
 Only the booking's customer or provider may update it.
 
@@ -124,7 +135,7 @@ Notification records contain a type, concise title/message, booking reference, s
 
 A unique recipient/dedupe-key index prevents duplicate inbox records for the same outbox event and recipient. The booking transaction atomically persists the booking, outbox event, and inbox records. Socket.IO remains the low-latency live update path; clients can use the inbox API to recover history after reconnecting.
 
-Current scope is booking-created and booking-status-updated notifications for customer/provider participants. Email/push channels, notification preferences, retention/archival jobs, a frontend notification bell/page, and explicit recipient-device acknowledgement are not yet implemented. The outbox's delivered state still means server-side Socket.IO publication, not device display.
+Current scope includes booking-created, booking-status-updated, and reschedule-request/decision notifications for customer/provider participants. Email/push channels, notification preferences, retention/archival jobs, a frontend notification bell/page, and explicit recipient-device acknowledgement are not yet implemented. The outbox's delivered state still means server-side Socket.IO publication, not device display.
 
 ## Real-time booking events (Socket.IO)
 

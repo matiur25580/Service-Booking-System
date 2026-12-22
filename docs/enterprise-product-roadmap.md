@@ -20,7 +20,7 @@ Keep the current modular monolith (Next.js + Express + MongoDB) while product-ma
 
 ## Existing foundation
 
-The repository already documents and tests customer/provider/admin roles, service discovery and moderation, availability inventory, transactional booking slot reservation, booking lifecycle history, authenticated Socket.IO events, provider live-location privacy, reviews, audit logs, customer marketplace UI, provider/admin workflows, Jest integration coverage, Playwright browser journeys, and a Render staging Blueprint.
+The repository already documents and tests customer/provider/admin roles, service discovery and moderation, availability inventory, transactional booking slot reservation, booking lifecycle history, authenticated Socket.IO events, provider live-location privacy, reviews, audit logs, customer marketplace UI, provider/admin workflows, durable notification inbox, Redis/BullMQ reliability, Razorpay order/refund flows, Jest integration coverage, Playwright browser journeys, and a Render staging Blueprint. The current feature branch adds customer-initiated rescheduling with provider approval, transactional inventory replacement, history, and participant notifications.
 
 The latest verified GitHub Actions run should be treated as evidence only for the commit and checks shown on the Actions page. A green CI run does not prove a hosted staging deployment, production readiness, payment integration, or multi-instance scalability.
 
@@ -63,11 +63,11 @@ The latest verified GitHub Actions run should be treated as evidence only for th
 6. **Customer communication and retention**
    - In-app notification center with read state and preferences.
    - Email/SMS/push notifications through queued, retryable delivery with delivery status.
-   - Booking reminders, reschedule requests, arrival notifications, and customer/provider message thread scoped to a booking.
+   - Booking reminders, arrival notifications, and customer/provider message thread scoped to a booking.
    - Templates, localization, quiet hours, opt-outs, and abuse/report controls.
 
 7. **Booking lifecycle improvements**
-   - Customer rescheduling with atomic release-and-reserve semantics and clear cutoff policies.
+   - Customer rescheduling with atomic release-and-reserve semantics and a 12-hour cutoff is implemented on `feat/booking-rescheduling-workflow`; approval rechecks availability inside a MongoDB transaction. Remaining work: configurable policies, customer/provider messaging, and calendar integration.
    - Recurring bookings, waitlists, cancellation policies, no-show tracking, and provider/customer dispute workflow.
    - Attachments and before/after service evidence with private access, malware scanning, and retention rules.
    - Booking SLA timers and escalation policies.
@@ -120,7 +120,7 @@ The latest verified GitHub Actions run should be treated as evidence only for th
 | 2 | Queue + notification center | Retry/idempotency tests, dead-letter visibility, preference/opt-out tests |
 | 3 | Provider verification + organization/team model | RBAC matrix, audit tests, document access controls, tenant isolation tests |
 | 4 | Geospatial discovery + matching | Query/index explain plans, ranking tests, privacy and fairness review |
-| 5 | Reschedule, recurring jobs, disputes | Transactional concurrency tests and state-machine transition coverage |
+| 5 | Booking reschedule request/approval | Replica-set integration tests for slot replacement, conflict handling, role ownership, and notification history |
 | 6 | Payments, refunds, payouts | Signed webhook tests, replay/idempotency tests, reconciliation reports, sandbox certification |
 | 7 | Observability and analytics | Trace coverage, dashboards, alerts, SLOs, incident and restore drills |
 | 8 | AI-assisted workflows | Evaluation set, privacy review, grounded outputs, human approval and audit trail |
@@ -129,7 +129,7 @@ The latest verified GitHub Actions run should be treated as evidence only for th
 
 Demonstrate a few deep, verifiable engineering problems rather than a long list of shallow screens:
 
-- Atomic reservation under concurrent booking attempts.
+- Atomic reservation under concurrent booking attempts and rescheduling without double-booking or releasing the original slot prematurely.
 - Idempotent payment and webhook processing with reconciliation.
 - Multi-tenant authorization and organization-scoped data isolation.
 - Reliable asynchronous notifications with retries and dead-letter handling.
