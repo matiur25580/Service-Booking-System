@@ -9,6 +9,18 @@ import { apiRequest } from "../../../lib/api";
 import BookingReviewForm from "../../../components/reviews/BookingReviewForm";
 
 const ACTIVE_TRACKING = ["on_the_way", "in_progress"];
+const TERMINAL_BOOKINGS = ["cancelled", "rejected", "completed"];
+
+function loadRazorpayCheckout() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function MyBookingsPage() {
   const router = useRouter();
@@ -16,6 +28,8 @@ export default function MyBookingsPage() {
   const [bookings, setBookings] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [payingBookingId, setPayingBookingId] = useState(null);
+  const [paymentError, setPaymentError] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/login");
@@ -31,6 +45,62 @@ export default function MyBookingsPage() {
     return () => { active = false; };
   }, [status, accessToken]);
 
+  async function payForBooking(booking) {
+    setPayingBookingId(booking._id);
+    setPaymentError("");
+    try {
+      const checkoutLoaded = await loadRazorpayCheckout();
+      if (!checkoutLoaded) throw new Error("Razorpay Checkout could not be loaded. Check your connection and try again.");
+
+      const result = await apiRequest(`/payments/bookings/${booking._id}/order`, {
+        method: "POST",
+        token: accessToken
+      });
+      const { keyId, order } = result.data;
+
+      await new Promise((resolve, reject) => {
+        const checkout = new window.Razorpay({
+          key: keyId,
+          amount: order.amount,
+          currency: order.currency,
+          name: "Service Booking",
+          description: booking.service?.title || "Service booking",
+          order_id: order.id,
+          prefill: {
+            name: user?.name || "",
+            email: user?.email || ""
+          },
+          notes: { bookingId: booking._id },
+          theme: { color: "#4f46e5" },
+          handler: async (response) => {
+            try {
+              await apiRequest("/payments/verify", {
+                method: "POST",
+                token: accessToken,
+                body: JSON.stringify(response)
+              });
+              resolve();
+            } catch (error) {
+              reject(error);
+            }
+          },
+          modal: { ondismiss: () => resolve() }
+        });
+        checkout.on("payment.failed", (response) => {
+          reject(new Error(response.error?.description || "Payment was not completed."));
+        });
+        checkout.open();
+      });
+
+      const refreshed = await apiRequest("/bookings/mine?limit=30", { token: accessToken });
+      setBookings(refreshed.data.bookings || []);
+    } catch (requestError) {
+      setPaymentError(requestError.message);
+    } finally {
+      setPayingBookingId(null);
+    }
+  }
+
   if (status !== "authenticated" || loading) {
     return <main className="mx-auto max-w-4xl px-5 py-16 text-slate-600">Loading bookings…</main>;
   }
@@ -42,6 +112,7 @@ export default function MyBookingsPage() {
         <h1 className="mt-5 text-3xl font-bold text-slate-900">My bookings</h1>
         <p className="mt-2 text-slate-600">Review your booking history and track active services.</p>
         {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+        {paymentError && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{paymentError}</p>}
         {!bookings.length && !error && <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-slate-600">No bookings yet.</p>}
         <div className="mt-8 space-y-4">
           {bookings.map((booking) => (
@@ -57,6 +128,34 @@ export default function MyBookingsPage() {
               </div>
               <p className="mt-4 text-sm text-slate-600">{new Date(booking.startAt).toLocaleString()}</p>
               <p className="mt-1 text-sm font-semibold text-slate-900">{booking.currency} {booking.priceAmount}</p>
+              {user.role === "customer" && (
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  {booking.payment?.status === "captured" && (
+                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Payment captured</span>
+                  )}
+                  {booking.payment?.status === "refunded" && (
+                    <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">Full refund processed</span>
+                  )}
+                  {booking.payment?.status === "refund_pending" && (
+                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Full refund processing</span>
+                  )}
+                  {booking.payment?.status === "authorized" && (
+                    <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Payment authorised — awaiting capture</span>
+                  )}
+                  {!TERMINAL_BOOKINGS.includes(booking.status)
+                    && !["captured", "authorized", "refund_pending", "refunded"].includes(booking.payment?.status)
+                    && (
+                      <button
+                        type="button"
+                        disabled={payingBookingId === booking._id}
+                        onClick={() => payForBooking(booking)}
+                        className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                      >
+                        {payingBookingId === booking._id ? "Opening secure checkout…" : "Pay securely"}
+                      </button>
+                    )}
+                </div>
+              )}
               {user.role === "customer" && ACTIVE_TRACKING.includes(booking.status) && (
                 <Link href={`/bookings/${booking._id}/track`} className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Track provider</Link>
               )}
