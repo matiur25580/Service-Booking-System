@@ -398,7 +398,7 @@ describe("Service Booking API integration", () => {
     expect(requested.body.data.booking.rescheduleRequest.status).toBe("pending");
 
     const slotsBeforeApproval = await AvailabilitySlot.find({
-      provider: booking.provider,
+      provider: booking.provider._id,
       startAt: { $gte: starts[0], $lt: new Date(starts[1].getTime() + 30 * 60 * 1000) }
     }).sort({ startAt: 1 }).lean();
     expect(slotsBeforeApproval.filter((slot) => slot.startAt < starts[1]).every((slot) => slot.status === "booked")).toBe(true);
