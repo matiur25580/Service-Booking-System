@@ -3,7 +3,9 @@ import AvailabilitySlot from "../models/AvailabilitySlot.js";
 import Booking from "../models/Booking.js";
 import Service from "../models/Service.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { emitBookingCreated, emitBookingStatusUpdated } from "../realtime/booking.events.js";
+import NotificationOutboxEvent from "../models/NotificationOutboxEvent.js";
+import { publishOutboxEvent } from "../queues/booking-notifications.js";
+import { createBookingCreatedPayload, createBookingStatusUpdatedPayload } from "../realtime/booking.events.js";
 
 const SLOT_MS = 15 * 60 * 1000;
 const bookingPopulation = [
@@ -21,6 +23,7 @@ export const createBooking = asyncHandler(async (req, res) => {
 
   const session = await mongoose.startSession();
   let createdBooking;
+  let createdOutboxEvent;
 
   try {
     await session.withTransaction(async () => {
@@ -91,6 +94,17 @@ export const createBooking = asyncHandler(async (req, res) => {
         { $set: { booking: booking._id } },
         { session }
       );
+      await booking.populate(bookingPopulation.map(({ path, select }) => ({
+        path,
+        select,
+        options: { session }
+      })));
+      const [outboxEvent] = await NotificationOutboxEvent.create([{
+        eventName: "booking:created",
+        recipientIds: [booking.provider._id, booking.customer._id],
+        payload: createBookingCreatedPayload(booking)
+      }], { session });
+      createdOutboxEvent = outboxEvent;
       createdBooking = booking;
     });
   } finally {
@@ -98,7 +112,7 @@ export const createBooking = asyncHandler(async (req, res) => {
   }
 
   await createdBooking.populate(bookingPopulation);
-  emitBookingCreated(req.app.get("io"), createdBooking);
+  await publishOutboxEvent(req.app.get("io"), createdOutboxEvent._id);
   return res.status(201).json({
     success: true,
     message: "Booking request created. Waiting for provider confirmation.",
@@ -132,6 +146,7 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
   const { status, note } = req.validated.body;
   const session = await mongoose.startSession();
   let updatedBooking;
+  let updatedOutboxEvent;
 
   try {
     await session.withTransaction(async () => {
@@ -189,6 +204,17 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
       }
       booking.statusHistory.push({ status, changedBy: req.user._id, note });
       await booking.save({ session });
+      await booking.populate(bookingPopulation.map(({ path, select }) => ({
+        path,
+        select,
+        options: { session }
+      })));
+      const [outboxEvent] = await NotificationOutboxEvent.create([{
+        eventName: "booking:status_updated",
+        recipientIds: [booking.provider._id, booking.customer._id],
+        payload: createBookingStatusUpdatedPayload(booking, req.user._id)
+      }], { session });
+      updatedOutboxEvent = outboxEvent;
       updatedBooking = booking;
     });
   } finally {
@@ -196,6 +222,6 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
   }
 
   await updatedBooking.populate(bookingPopulation);
-  emitBookingStatusUpdated(req.app.get("io"), updatedBooking, req.user._id);
+  await publishOutboxEvent(req.app.get("io"), updatedOutboxEvent._id);
   return res.status(200).json({ success: true, message: "Booking status updated.", data: { booking: updatedBooking } });
 });
