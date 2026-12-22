@@ -68,7 +68,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 
 ## Known gaps
 
-- Privileged-account MFA is not implemented.
+- TOTP MFA is implemented for administrators who enroll; mandatory enrollment for every production admin, backup codes, and self-service recovery remain rollout gaps.
 - No independent penetration test or formal security assessment is claimed.
 - GitHub secret scanning, push protection, branch protection, and required reviews must be enabled and verified in repository settings.
 - Centralized security alerting and production incident drills remain operational prerequisites.
