@@ -112,3 +112,14 @@ REDIS_URL=redis://127.0.0.1:6379 npm test --workspace=server -- --runInBand redi
 ```
 
 The test uses an ephemeral MongoDB replica set for the Socket.IO authentication lookup. It does not validate Redis failover, network partitions, TLS/ACL configuration, hosted Redis latency, or production load. Ordinary Jest tests deliberately retain process-local rate-limit stores unless they explicitly opt into the Redis integration helper.
+
+
+## Responsive and keyboard accessibility smoke coverage
+
+`accessibility-responsive.spec.js` adds deterministic browser checks for the login form:
+- common mobile, tablet, and desktop viewport widths from 320px to 1280px;
+- no horizontal document overflow;
+- visible, correctly associated email/password labels;
+- sequential keyboard navigation through the back link, form fields, and submit button.
+
+These are regression smoke tests, not a full WCAG 2.2 AA audit. Before release, run an automated axe scan and manual keyboard/screen-reader review across customer, provider, and admin workflows, including dialogs, maps, validation errors, color contrast, focus visibility, reduced motion, and touch target sizing.
