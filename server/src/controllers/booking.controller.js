@@ -251,7 +251,6 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
   }
 
   await updatedBooking.populate(bookingPopulation);
-  await publishOutboxEvent(req.app.get("io"), updatedOutboxEvent._id);
   let refund = null;
   if (["cancelled", "rejected"].includes(status)) {
     try {
@@ -264,6 +263,11 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
       });
       refund = { pending: true };
     }
+  }
+  try {
+    await publishOutboxEvent(req.app.get("io"), updatedOutboxEvent._id);
+  } catch (error) {
+    console.error("Booking status notification remains in the durable outbox:", error.message);
   }
   return res.status(200).json({
     success: true,
