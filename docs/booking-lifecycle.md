@@ -56,3 +56,7 @@ Rescheduling is a separate request/approval sub-workflow and does not itself cha
 - Terminal states reject further primary lifecycle transitions.
 - Customer and provider capabilities remain distinct.
 - Ownership and transaction behavior are covered by integration tests, not inferred from the pure policy tests.
+
+## Booking status versus payment status
+
+The booking lifecycle and payment lifecycle are separate state machines. A booking status must not be used as proof that a payment was authorized, captured, refunded, or reconciled. Payment state is derived from verified provider events and the payment records; booking transitions may trigger payment workflows, but payment callbacks must not bypass booking ownership and lifecycle validation.
