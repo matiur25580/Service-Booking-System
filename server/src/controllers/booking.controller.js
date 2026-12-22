@@ -215,6 +215,21 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
         }
       }
 
+      if (["cancelled", "rejected"].includes(status) && booking.rescheduleRequest?.status === "pending") {
+        const pendingRequest = booking.rescheduleRequest;
+        pendingRequest.status = "withdrawn";
+        pendingRequest.respondedAt = new Date();
+        pendingRequest.responseNote = "The booking was " + status + " before the reschedule request was resolved.";
+        booking.rescheduleHistory.push({
+          fromStartAt: booking.startAt,
+          toStartAt: pendingRequest.requestedStartAt,
+          requestedBy: pendingRequest.requestedBy,
+          respondedBy: req.user._id,
+          decision: "withdrawn",
+          note: pendingRequest.responseNote
+        });
+      }
+
       booking.status = status;
       if (["completed", "cancelled", "rejected"].includes(status)) {
         booking.providerLocation = undefined;
