@@ -181,7 +181,8 @@ export const confirmAdminMfaEnrollment = asyncHandler(async (req, res) => {
       $unset: {
         adminMfaPendingSecretEncrypted: 1,
         adminMfaPendingExpiresAt: 1
-      }
+      },
+      $inc: { authVersion: 1 }
     }
   );
   if (!enabled.modifiedCount) {
