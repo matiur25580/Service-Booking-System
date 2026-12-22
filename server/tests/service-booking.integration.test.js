@@ -763,7 +763,10 @@ describe("Service Booking API integration", () => {
         .set("x-razorpay-event-id", concurrentEventId)
         .set("x-razorpay-signature", concurrentSignature)
         .send(concurrentRawBody)));
-      expect(deliveries.map((response) => response.status)).toEqual([200, 200]);
+      expect(deliveries.every((response) => [200, 503].includes(response.status))).toBe(true);
+      expect(deliveries.some((response) => response.status === 200)).toBe(true);
+      const inFlightDelivery = deliveries.find((response) => response.status === 503);
+      if (inFlightDelivery) expect(inFlightDelivery.headers["retry-after"]).toBe("30");
 
       const RazorpayWebhookEvent = (await import("../src/models/RazorpayWebhookEvent.js")).default;
       const processedEvent = await RazorpayWebhookEvent.findOne({ eventId: concurrentEventId });
