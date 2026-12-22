@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import AdminAuditLog from "../models/AdminAuditLog.js";
 import User from "../models/User.js";
 import RefreshSession from "../models/RefreshSession.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -164,28 +166,46 @@ export const confirmAdminMfaEnrollment = asyncHandler(async (req, res) => {
   }
 
   const now = new Date();
-  const enabled = await User.updateOne(
-    {
-      _id: user._id,
-      adminMfaEnabledAt: null,
-      adminMfaPendingExpiresAt: { $gt: now },
-      adminMfaPendingSecretEncrypted: user.adminMfaPendingSecretEncrypted
-    },
-    {
-      $set: {
-        adminMfaSecretEncrypted: user.adminMfaPendingSecretEncrypted,
-        adminMfaEnabledAt: now,
-        adminMfaLastUsedStep: verifiedStep,
-        adminMfaChallengeHash: null
-      },
-      $unset: {
-        adminMfaPendingSecretEncrypted: 1,
-        adminMfaPendingExpiresAt: 1
-      },
-      $inc: { authVersion: 1 }
-    }
-  );
-  if (!enabled.modifiedCount) {
+  const session = await mongoose.startSession();
+  let enabled;
+  try {
+    await session.withTransaction(async () => {
+      enabled = await User.updateOne(
+        {
+          _id: user._id,
+          adminMfaEnabledAt: null,
+          adminMfaPendingExpiresAt: { $gt: now },
+          adminMfaPendingSecretEncrypted: user.adminMfaPendingSecretEncrypted
+        },
+        {
+          $set: {
+            adminMfaSecretEncrypted: user.adminMfaPendingSecretEncrypted,
+            adminMfaEnabledAt: now,
+            adminMfaLastUsedStep: verifiedStep,
+            adminMfaChallengeHash: null
+          },
+          $unset: {
+            adminMfaPendingSecretEncrypted: 1,
+            adminMfaPendingExpiresAt: 1
+          },
+          $inc: { authVersion: 1 }
+        },
+        { session }
+      );
+      if (enabled.modifiedCount) {
+        await AdminAuditLog.create([{
+          actor: user._id,
+          action: "admin.mfa_enabled",
+          targetType: "User",
+          targetId: user._id,
+          metadata: { method: "totp" }
+        }], { session });
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+  if (!enabled?.modifiedCount) {
     return res.status(409).json({ success: false, message: "MFA enrollment changed; start again." });
   }
 
