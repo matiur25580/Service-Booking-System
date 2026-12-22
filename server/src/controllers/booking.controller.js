@@ -99,10 +99,15 @@ export const createBooking = asyncHandler(async (req, res) => {
         select,
         options: { session }
       })));
+      const outboxEventId = new mongoose.Types.ObjectId();
       const [outboxEvent] = await NotificationOutboxEvent.create([{
+        _id: outboxEventId,
         eventName: "booking:created",
         recipientIds: [booking.provider._id, booking.customer._id],
-        payload: createBookingCreatedPayload(booking)
+        payload: {
+          ...createBookingCreatedPayload(booking),
+          eventId: outboxEventId.toString()
+        }
       }], { session });
       createdOutboxEvent = outboxEvent;
       createdBooking = booking;
@@ -209,10 +214,15 @@ export const updateBookingStatus = asyncHandler(async (req, res) => {
         select,
         options: { session }
       })));
+      const outboxEventId = new mongoose.Types.ObjectId();
       const [outboxEvent] = await NotificationOutboxEvent.create([{
+        _id: outboxEventId,
         eventName: "booking:status_updated",
         recipientIds: [booking.provider._id, booking.customer._id],
-        payload: createBookingStatusUpdatedPayload(booking, req.user._id)
+        payload: {
+          ...createBookingStatusUpdatedPayload(booking, req.user._id),
+          eventId: outboxEventId.toString()
+        }
       }], { session });
       updatedOutboxEvent = outboxEvent;
       updatedBooking = booking;
