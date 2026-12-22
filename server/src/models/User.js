@@ -1,6 +1,10 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
+const notificationPreferencesSchema = new mongoose.Schema({
+  realtimeBookingToasts: { type: Boolean, default: true }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -16,6 +20,10 @@ const userSchema = new mongoose.Schema({
     default: "not_submitted"
   },
   providerVerificationExpiresAt: { type: Date, default: null },
+  notificationPreferences: {
+    type: notificationPreferencesSchema,
+    default: () => ({})
+  },
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
