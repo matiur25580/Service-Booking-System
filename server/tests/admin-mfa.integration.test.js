@@ -111,7 +111,8 @@ describe("Administrator TOTP MFA", () => {
       .send({ challengeToken, code: invalidCode })
       .expect(401);
 
-    const loginCode = getAdminTotpCode(secret);
+    const nextTotpStep = (Math.floor(Date.now() / 30000) + 1) * 30000;
+    const loginCode = getAdminTotpCode(secret, nextTotpStep);
     const verified = await request(app)
       .post("/api/v1/auth/admin/mfa/verify")
       .set("Origin", process.env.CLIENT_URL)
