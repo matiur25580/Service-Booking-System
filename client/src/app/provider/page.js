@@ -139,6 +139,7 @@ export default function ProviderDashboardPage() {
         <Link href="/account" className="text-sm font-semibold text-indigo-600">← My account</Link>
         <h1 className="mt-5 text-3xl font-bold text-slate-900">Provider workspace</h1>
         <p className="mt-2 text-slate-600">Manage your service listings, availability, and customer bookings.</p>
+        <Link href="/provider/verification" className="mt-4 inline-flex rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700">Manage provider verification</Link>
         {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>}
         {message && <p role="status" className="mt-5 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-700">{message}</p>}
 
