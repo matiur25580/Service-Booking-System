@@ -32,7 +32,8 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Verify the replica-set-backed API integration suite passes in CI.
 - [ ] Test two concurrent booking requests for the same slot; only one must succeed.
 - [ ] Test transaction rollback when any slot in a multi-slot booking is unavailable.
-- [ ] Test slot release on cancellation and provider rejection.\n- [ ] Test reschedule request ownership, 12-hour cutoff, provider approval/rejection, customer withdrawal, and concurrent slot conflicts. Confirm approval atomically reserves the new slots and releases the original slots while a conflict leaves the original appointment unchanged.
+- [ ] Test slot release on cancellation and provider rejection.
+- [ ] Test reschedule request ownership, 12-hour cutoff, provider approval/rejection, customer withdrawal, and concurrent slot conflicts. Confirm approval atomically reserves the new slots and releases the original slots while a conflict leaves the original appointment unchanged.
 - [ ] Verify provider GPS updates are rate-limited per provider/booking and use a shared store in multi-instance deployments.
 - [ ] Test refresh-token rotation and revoked-session rejection.
 - [ ] Configure automated backups and verify a restore procedure.
