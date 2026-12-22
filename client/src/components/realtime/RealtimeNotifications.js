@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { io } from "socket.io-client";
 import { getRealtimeAccessToken, subscribeToRealtimeSession } from "../../lib/realtime-session";
+import { apiRequest } from "../../lib/api";
 
 const RealtimeContext = createContext({ connectionState: "disconnected" });
 
@@ -14,8 +15,27 @@ export default function RealtimeNotifications({ children }) {
   const [accessToken, setAccessToken] = useState(() => getRealtimeAccessToken());
   const [connectionState, setConnectionState] = useState("disconnected");
   const [notifications, setNotifications] = useState([]);
+  const [showRealtimeBookingToasts, setShowRealtimeBookingToasts] = useState(true);
 
   useEffect(() => subscribeToRealtimeSession(setAccessToken), []);
+
+  useEffect(() => {
+    if (!accessToken) {
+      setConnectionState("disconnected");
+      setShowRealtimeBookingToasts(true);
+      return undefined;
+    }
+
+    let active = true;
+    apiRequest("/notifications/preferences", { token: accessToken })
+      .then((result) => {
+        if (active) setShowRealtimeBookingToasts(result.data.preferences.realtimeBookingToasts !== false);
+      })
+      .catch(() => {
+        if (active) setShowRealtimeBookingToasts(true);
+      });
+    return () => { active = false; };
+  }, [accessToken]);
 
   useEffect(() => {
     if (!accessToken) {
@@ -38,6 +58,7 @@ export default function RealtimeNotifications({ children }) {
     const onConnectError = () => setConnectionState("error");
 
     const addNotification = (type, payload) => {
+      if (!showRealtimeBookingToasts) return;
       const booking = payload?.booking;
       if (!booking?.id) return;
       const notification = {
@@ -64,7 +85,7 @@ export default function RealtimeNotifications({ children }) {
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [accessToken]);
+  }, [accessToken, showRealtimeBookingToasts]);
 
   const value = useMemo(() => ({ connectionState }), [connectionState]);
 
