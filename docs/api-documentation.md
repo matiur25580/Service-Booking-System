@@ -15,7 +15,7 @@ Returns API availability, process uptime, timestamp, and MongoDB connection stat
 Creates a customer or provider account. Public registration cannot assign the admin role. Role defaults to customer.
 
 ### POST /auth/login
-Returns an access token in JSON and sets a refresh token in an HttpOnly cookie.
+Returns an access token in JSON and sets a refresh token in an HttpOnly cookie for accounts without MFA. Enrolled administrators receive a challenge token and must complete POST /auth/admin/mfa/verify before a session is issued.
 
 ### POST /auth/admin/mfa/enroll
 Authenticated administrators only. Body: `{ "password": "current-password" }`. Re-authenticates the administrator, creates a 10-minute pending TOTP enrollment, and returns a one-time manual secret plus an `otpauth://` provisioning URI. Requires `ADMIN_MFA_ENCRYPTION_KEY`.
