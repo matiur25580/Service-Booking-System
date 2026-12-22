@@ -16,12 +16,12 @@ This repository includes a Render Blueprint at `/render.yaml` for a separate sta
 3. Review the proposed resources. The Blueprint creates two web services:
    - `service-booking-api-staging`
    - `service-booking-client-staging`
-4. Before deploying, provide the prompted values for `MONGODB_URI` and `CLIENT_URL` on the API service, and `NEXT_PUBLIC_API_URL` on the frontend service. If a private Redis instance is provisioned, also set `REDIS_URL` on the API service. Do not commit these values to Git.
+4. Before deploying, provide the prompted values for `MONGODB_URI`, `CLIENT_URL`, and `ADMIN_MFA_ENCRYPTION_KEY` on the API service, and `NEXT_PUBLIC_API_URL` on the frontend service. Generate the MFA key with `openssl rand -hex 32` and keep it stable in Render's secret settings. If a private Redis instance is provisioned, also set `REDIS_URL` on the API service. Do not commit these values to Git.
 5. Use the exact HTTPS origins assigned by Render:
    - `CLIENT_URL`: frontend origin, e.g. `https://your-frontend.onrender.com`
    - `NEXT_PUBLIC_API_URL`: API origin, e.g. `https://your-api.onrender.com`
 6. Set the frontend `NEXT_PUBLIC_API_URL` before its first build because Next.js embeds public environment variables into the client build.
-7. Render generates `JWT_ACCESS_SECRET` from the Blueprint. Keep the generated value private.
+7. Render generates `JWT_ACCESS_SECRET` from the Blueprint. Keep the generated value private. Every production/staging administrator must enroll TOTP MFA before privileged access is considered fully hardened.
 8. Deploy the Blueprint only after reviewing the resource names, plan, region, and environment prompts.
 
 If Render creates both services before their final URLs are known, deploy the API first, copy its assigned URL into the frontend's `NEXT_PUBLIC_API_URL`, then set the API's `CLIENT_URL` to the frontend's assigned URL and redeploy the API. Redeploy the frontend after confirming its API URL.

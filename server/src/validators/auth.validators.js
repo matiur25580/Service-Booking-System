@@ -21,3 +21,29 @@ export const loginSchema = z.object({
   params: z.object({}),
   query: z.object({})
 });
+
+export const adminMfaEnrollmentSchema = z.object({
+  body: z.object({
+    password: z.string().min(1).max(72)
+  }),
+  params: z.object({}),
+  query: z.object({})
+});
+
+export const adminMfaConfirmationSchema = z.object({
+  body: z.object({
+    password: z.string().min(1).max(72),
+    code: z.string().regex(/^\d{6}$/)
+  }),
+  params: z.object({}),
+  query: z.object({})
+});
+
+export const adminMfaLoginSchema = z.object({
+  body: z.object({
+    challengeToken: z.string().min(20).max(4096),
+    code: z.string().regex(/^\d{6}$/)
+  }),
+  params: z.object({}),
+  query: z.object({})
+});

@@ -7,10 +7,25 @@ const accessSecret = () => {
 };
 
 export const createAccessToken = (user) => jwt.sign(
-  { sub: user._id.toString(), role: user.role },
+  { sub: user._id.toString(), role: user.role, authVersion: user.authVersion || 0 },
   accessSecret(),
   { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || "15m", issuer: "service-booking-api", audience: "service-booking-client" }
 );
+
+export const createAdminMfaChallengeToken = (userId) => jwt.sign(
+  { sub: userId.toString(), purpose: "admin_mfa", jti: crypto.randomBytes(16).toString("hex") },
+  accessSecret(),
+  { expiresIn: "5m", issuer: "service-booking-api", audience: "service-booking-admin-mfa" }
+);
+
+export const verifyAdminMfaChallengeToken = (token) => {
+  const payload = jwt.verify(token, accessSecret(), {
+    issuer: "service-booking-api",
+    audience: "service-booking-admin-mfa"
+  });
+  if (payload.purpose !== "admin_mfa" || !payload.sub) throw new Error("Invalid MFA challenge.");
+  return payload;
+};
 
 export const createRefreshToken = () => crypto.randomBytes(48).toString("base64url");
 

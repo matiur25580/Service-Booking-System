@@ -10,6 +10,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Set `CLIENT_URL` to the exact HTTPS frontend origin.
 - [ ] Set a unique, cryptographically random `JWT_ACCESS_SECRET` (at least 32 random bytes); never reuse the example value.
 - [ ] Set `JWT_ACCESS_EXPIRES_IN` to the approved short access-token lifetime.
+- [ ] Set `ADMIN_MFA_ENCRYPTION_KEY` to a unique 32-byte hex key generated with `openssl rand -hex 32`; keep it stable and backed up in the secret manager.
 - [ ] Configure the frontend `NEXT_PUBLIC_API_URL` to the HTTPS API origin.
 - [ ] Keep secrets in the hosting provider's secret/environment settings, never in Git.
 
@@ -21,6 +22,8 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Verify login, registration, refresh, and provider-location rate limits in staging.
 - [ ] Configure a private Redis service and set REDIS_URL before running multiple API instances. Authentication, registration, refresh, and provider-location rate-limit counters then use a shared Redis store; without REDIS_URL, the fallback is process-local and suitable only for single-process development.
 - [ ] Confirm admin registration is disabled and admin accounts are provisioned through a trusted process.
+- [ ] Enroll every production administrator in TOTP MFA and verify a fresh login challenge before granting production access. MFA is currently opt-in per administrator until this rollout gate is completed.
+- [ ] Define a trusted-operator identity verification and recovery procedure for lost authenticator devices; backup codes and self-service reset are not implemented.
 - [ ] Verify customer/provider/admin authorization for every protected route.
 - [ ] Confirm refresh cookies are HttpOnly, Secure in production, and use the configured SameSite policy.
 - [ ] Review logs to ensure passwords, access tokens, refresh tokens, and sensitive location data are never logged.

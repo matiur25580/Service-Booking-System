@@ -97,3 +97,15 @@ After the read-only smoke check, use dedicated synthetic accounts to verify cust
 - Enable Atlas backup/PITR according to budget and retention requirements; perform and record a restore drill.
 - Configure payment provider sandbox/live accounts, webhook secrets, refund permissions, and settlement reconciliation.
 - Run real device/browser accessibility review and staging E2E tests.
+
+## Administrator authenticator recovery
+
+The application does not currently issue backup codes or support self-service MFA reset. If an administrator loses the authenticator device:
+
+1. Open an incident/ticket and verify the administrator's identity through an independent, previously approved channel. Do not rely only on the signed-in browser session.
+2. Obtain approval from a second trusted repository/platform owner before changing the account.
+3. In a controlled maintenance window, remove the affected account's adminMfaSecretEncrypted, adminMfaPendingSecretEncrypted, adminMfaPendingExpiresAt, adminMfaEnabledAt, and adminMfaChallengeHash fields; increment authVersion by one; and revoke every active RefreshSession for that user.
+4. Record the operator, approver, account ID, incident reference, timestamp, and reason in the organization's external incident/audit system. Never copy the TOTP secret into the ticket.
+5. Require the administrator to sign in, enroll a new authenticator, and verify a fresh MFA challenge before restoring privileged production access.
+
+Keep ADMIN_MFA_ENCRYPTION_KEY stable and backed up in the secret manager. Rotating or losing this key makes existing encrypted TOTP secrets unreadable; schedule a coordinated re-enrollment and key rotation rather than changing it ad hoc. TOTP enrollment is currently opt-in per administrator, so production release owners must verify that every production administrator is enrolled before treating MFA as enforced.

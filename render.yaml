@@ -20,6 +20,8 @@ services:
         generateValue: true
       - key: JWT_ACCESS_EXPIRES_IN
         value: 15m
+      - key: ADMIN_MFA_ENCRYPTION_KEY
+        sync: false
       - key: REDIS_URL
         sync: false
 

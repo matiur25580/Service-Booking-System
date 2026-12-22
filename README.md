@@ -347,11 +347,12 @@ Never commit real credentials. Use local `.env` files for development and the ho
 | `MONGODB_URI` | API | MongoDB replica-set connection string |
 | `JWT_ACCESS_SECRET` | API | High-entropy access-token signing secret |
 | `JWT_ACCESS_EXPIRES_IN` | API | Access-token lifetime (example: `15m`) |
+| `ADMIN_MFA_ENCRYPTION_KEY` | API | 32-byte hexadecimal AES-256-GCM key for encrypted administrator TOTP secrets |
 | `CLIENT_URL` | API | Exact allowed frontend origin for CORS |
 | `NEXT_PUBLIC_API_URL` | Frontend | API origin, without the `/api/v1` suffix |
 | `REDIS_URL` | API | Private Redis/Valkey connection URL for shared limits, Socket.IO adapter, and BullMQ |
 
-The frontend API client appends `/api/v1` to `NEXT_PUBLIC_API_URL`. Do not include that suffix in the environment value. Redis is optional for single-process development; do not horizontally scale the API until a shared private Redis endpoint is configured.
+The frontend API client appends `/api/v1` to `NEXT_PUBLIC_API_URL`. Do not include that suffix in the environment value. Redis is optional for single-process development; do not horizontally scale the API until a shared private Redis endpoint is configured. Generate the administrator MFA key with `openssl rand -hex 32`, keep it stable in a secret manager, and never commit the real value. MFA is currently opt-in per administrator until the production rollout gate is completed.
 
 ## API overview
 
@@ -407,7 +408,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 | P1 | Provider verification, credential expiry, trust and safety workflows | Improve marketplace quality and customer confidence | Planned |
 | P1 | Booking reschedule request/approval with transactional slot replacement | Support schedule changes without double-booking or losing the original slot | Merged into main; backend integration, frontend build, and browser CI passed |
 | P1 | Disputes, cancellation policy, service evidence and support cases | Support real-world service operations | Planned |
-| P1 | Fine-grained permissions, admin MFA, session/device management | Strengthen privileged access | Planned |
+| P1 | Fine-grained permissions, admin MFA, session/device management | Strengthen privileged access | TOTP enrollment and login challenge implemented for enrolled admins; mandatory enrollment rollout, recovery, and device/session management remain planned |
 | P2 | Razorpay order verification, signed webhooks, idempotent full refunds | Enable commercial transactions safely | Implemented; real Test Mode verification pending |
 | P2 | Provider payouts, immutable financial ledger, reconciliation and settlement reports | Support provider settlements safely | Planned |
 | P2 | Provider performance analytics, SLA reporting, cohort and demand insights | Improve operational decisions | Planned |
@@ -427,7 +428,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 - Playwright browser tests mock API responses; they do not prove live staging integration.
 - Redis Free resources are not suitable as durable production queue infrastructure; confirm persistence, capacity, and paid-plan cost before production use.
 - BullMQ outbox delivery is at-least-once at the server-side publish boundary; the durable inbox stores booking and reschedule history, but does not claim recipient-device acknowledgement.
-- Provider payouts, provider identity verification, MFA, full observability, and multi-tenant business accounts remain roadmap items. Razorpay Test Mode implementation exists, but a real staging transaction/webhook run remains pending.
+- Provider payouts, provider identity verification, mandatory MFA rollout and recovery, full observability, and multi-tenant business accounts remain roadmap items. Razorpay Test Mode implementation exists, but a real staging transaction/webhook run remains pending.
 
 ## Documentation
 
