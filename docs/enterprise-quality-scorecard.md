@@ -24,7 +24,7 @@ Weighted main-branch baseline: **7.3/10**. Weighted PR candidate-branch result: 
 
 ## Release evidence already verified
 
-- GitHub Actions Run #89 completed successfully on candidate commit `7c12012798824928187882f288d93b7465c72938`.
+- GitHub Actions Run #93 completed successfully on candidate commit `cff5539139ad124e682a0141fbb6a5f19dc75ff1`.
 - Backend Jest: 12 suites and 50 tests passed, including Redis distributed rate-limit, multi-node Socket.IO, and BullMQ transactional outbox delivery coverage.
 - Next.js production build passed.
 - Customer, provider, and admin Playwright journeys passed.
