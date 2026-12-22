@@ -1,0 +1,38 @@
+name: Staging smoke verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Verify configured staging services
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Validate staging configuration
+        env:
+          STAGING_API_URL: ${{ secrets.STAGING_API_URL }}
+          STAGING_CLIENT_URL: ${{ secrets.STAGING_CLIENT_URL }}
+        run: |
+          test -n "$STAGING_API_URL" || (echo "::error::Configure STAGING_API_URL in repository Actions secrets." && exit 1)
+          test -n "$STAGING_CLIENT_URL" || (echo "::error::Configure STAGING_CLIENT_URL in repository Actions secrets." && exit 1)
+
+      - name: Run read-only API and CORS smoke checks
+        env:
+          STAGING_API_URL: ${{ secrets.STAGING_API_URL }}
+          STAGING_CLIENT_URL: ${{ secrets.STAGING_CLIENT_URL }}
+        run: npm run test:staging --workspace=server
