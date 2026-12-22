@@ -17,6 +17,17 @@ Creates a customer or provider account. Public registration cannot assign the ad
 ### POST /auth/login
 Returns an access token in JSON and sets a refresh token in an HttpOnly cookie.
 
+### POST /auth/admin/mfa/enroll
+Authenticated administrators only. Body: `{ "password": "current-password" }`. Re-authenticates the administrator, creates a 10-minute pending TOTP enrollment, and returns a one-time manual secret plus an `otpauth://` provisioning URI. Requires `ADMIN_MFA_ENCRYPTION_KEY`.
+
+### POST /auth/admin/mfa/confirm
+Authenticated administrators only. Body: `{ "password": "current-password", "code": "123456" }`. Confirms enrollment with a current authenticator code, encrypts the secret at rest, and revokes existing refresh sessions.
+
+### POST /auth/admin/mfa/verify
+Completes an administrator password login challenge. Body: `{ "challengeToken": "...", "code": "123456" }`. Challenges expire after five minutes and are single-use. TOTP codes are accepted with a one-step clock-skew window and cannot be reused. Successful verification issues the normal access token and HttpOnly refresh cookie.
+
+Only administrator accounts that have completed enrollment are challenged at login; mandatory enrollment for every production administrator is an operational rollout gate. Recovery codes and self-service device reset are not currently implemented.
+
 ### POST /auth/refresh
 Send the refresh cookie with the request. The server revokes the used refresh session and issues a replacement refresh cookie and access token. Clients should serialize refresh attempts to avoid concurrent use of the same token.
 
