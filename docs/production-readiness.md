@@ -58,3 +58,14 @@ This checklist is the release gate for the Service Booking System. A successful 
 ## Current automation scope
 
 GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite includes replica-set-backed API integration checks for booking concurrency, cancellation/rejection slot release, provider-location ownership, location rate limits, and location clearing. Unit tests verify private realtime event routing helpers. The backend Jest suite now includes real local Socket.IO client/server integration tests for authentication, token expiry, private room membership, event privacy, and disconnect cleanup. CI still does not deploy the application or verify multi-node event delivery or hosted staging behavior.
+
+
+## Staging smoke-test command
+
+After deploying the API and configuring its environment, run the lightweight remote checks from the repository root:
+
+```bash
+STAGING_API_URL=https://your-api-host.example STAGING_CLIENT_URL=https://your-frontend-host.example npm run test:staging
+```
+
+The script verifies the API health payload, MongoDB connectivity, the configured frontend CORS origin with credentials, and rejection of an untrusted origin. It does not create data or authenticate as a user. Replace the example hostnames with the actual staging origins; do not commit secrets or real environment values.
