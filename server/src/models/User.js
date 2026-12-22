@@ -24,6 +24,7 @@ const userSchema = new mongoose.Schema({
     type: notificationPreferencesSchema,
     default: () => ({})
   },
+  authVersion: { type: Number, default: 0 },
   adminMfaSecretEncrypted: { type: String, select: false, default: null },
   adminMfaPendingSecretEncrypted: { type: String, select: false, default: null },
   adminMfaPendingExpiresAt: { type: Date, default: null },
