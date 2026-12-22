@@ -112,14 +112,19 @@ export const markPaymentCaptured = async ({ orderId, paymentEntity }) => {
   const booking = await Booking.findById(payment.booking);
   if (!booking) throw new Error("Payment booking no longer exists.");
 
-  payment.razorpayPaymentId = paymentEntity.id;
-  payment.paymentMethod = paymentEntity.method || null;
-  if (!["refund_pending", "refunded"].includes(payment.status)) {
-    payment.status = "captured";
-  }
-  payment.capturedAt = payment.capturedAt || new Date();
-  payment.lastGatewayError = null;
-  await payment.save();
+  await Payment.updateOne(
+    { _id: payment._id, status: { $nin: ["refund_pending", "refunded"] } },
+    {
+      $set: {
+        razorpayPaymentId: paymentEntity.id,
+        paymentMethod: paymentEntity.method || null,
+        status: "captured",
+        capturedAt: payment.capturedAt || new Date(),
+        lastGatewayError: null
+      }
+    }
+  );
+  payment = await Payment.findById(payment._id);
 
   return { payment, booking };
 };
@@ -178,13 +183,24 @@ export const initiateFullRefundForBooking = async (bookingId) => {
       headers: { "X-Refund-Idempotency": payment.refundIdempotencyKey }
     });
 
-    payment.refundId = refund.id || payment.refundId;
-    payment.refundStatus = refund.status === "processed" ? "processed" : "pending";
-    payment.status = refund.status === "processed" ? "refunded" : "refund_pending";
-    payment.refundedAt = refund.status === "processed" ? new Date() : payment.refundedAt;
-    payment.lastGatewayError = null;
-    await payment.save();
-    return { payment, refund };
+    await Payment.updateOne(
+      {
+        _id: payment._id,
+        status: "refund_pending",
+        refundIdempotencyKey: payment.refundIdempotencyKey
+      },
+      {
+        $set: {
+          refundId: refund.id || payment.refundId,
+          refundStatus: refund.status === "processed" ? "processed" : "pending",
+          status: refund.status === "processed" ? "refunded" : "refund_pending",
+          ...(refund.status === "processed" ? { refundedAt: new Date() } : {}),
+          lastGatewayError: null
+        }
+      }
+    );
+    const latest = await Payment.findById(payment._id);
+    return { payment: latest, refund };
   } catch (error) {
     await Payment.updateOne(
       { _id: payment._id, status: "refund_pending", refundIdempotencyKey: payment.refundIdempotencyKey },
