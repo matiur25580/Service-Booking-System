@@ -53,7 +53,7 @@ Before replaying a dead-letter event:
 4. Replay only when the underlying failure is transient or corrected.
 5. Verify the event leaves dead-letter state and the expected inbox/real-time behavior is present.
 
-Replay is audited and guarded by an atomic dead-letter-to-pending transition. Delivery remains at-least-once; do not interpret server-side publication as proof that a recipient device displayed the notification.
+Replay claim and administrator audit intent are committed together in a MongoDB transaction before queue scheduling. Concurrent requests can claim a dead-letter event only once. If BullMQ scheduling fails, the event is returned to dead-letter state and the audit entry remains as evidence of the attempt. Queue-metrics refresh is best-effort and must not reverse a successfully scheduled replay. Delivery remains at-least-once; do not interpret server-side publication as proof that a recipient device displayed the notification.
 
 ## 6. Backup and restore drill
 
