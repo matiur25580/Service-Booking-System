@@ -19,6 +19,39 @@ const waitForEvent = (emitter, event, timeout = 5000) => new Promise((resolve, r
     resolve(args);
   };
   emitter.once(event, onEvent);
+
+  it("delivers transactional outbox notifications through BullMQ across API instances", async () => {
+    const queueModule = await import("../src/queues/booking-notifications.js");
+    const NotificationOutboxEvent = (await import("../src/models/NotificationOutboxEvent.js")).default;
+    await queueModule.startBookingNotificationQueue(ioB);
+
+    const client = createClient(urlA, {
+      transports: ["websocket"],
+      auth: { accessToken },
+      reconnection: false,
+      timeout: 4000
+    });
+    clients.push(client);
+    await waitForEvent(client, "connect");
+
+    const outboxEvent = await NotificationOutboxEvent.create({
+      eventName: "booking:created",
+      recipientIds: [customer._id],
+      payload: {
+        event: "booking.created",
+        booking: { id: "bullmq-outbox-probe", status: "pending" }
+      }
+    });
+    const delivered = waitForEvent(client, "booking:created", 8000);
+    await queueModule.publishOutboxEvent(ioB, outboxEvent._id);
+    const [payload] = await delivered;
+
+    expect(payload.booking.id).toBe("bullmq-outbox-probe");
+    const persisted = await NotificationOutboxEvent.findById(outboxEvent._id).lean();
+    expect(persisted.status).toBe("delivered");
+    expect(persisted.attempts).toBe(1);
+  });
+
 });
 
 redisDescribe("Redis distributed reliability integration", () => {
@@ -72,6 +105,8 @@ redisDescribe("Redis distributed reliability integration", () => {
   });
 
   afterAll(async () => {
+    const queueModule = await import("../src/queues/booking-notifications.js");
+    await queueModule.closeBookingNotificationQueue();
     for (const client of clients) client.disconnect();
     if (ioA) await new Promise((resolve) => ioA.close(resolve));
     if (ioB) await new Promise((resolve) => ioB.close(resolve));
