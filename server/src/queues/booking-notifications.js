@@ -85,6 +85,8 @@ export const publishOutboxEvent = async (io, outboxId) => {
     }
   }
 
+  // Unit/API tests may run without a Socket.IO transport; keep the durable record pending.
+  if (!io) return;
   // Single-process development fallback preserves the existing realtime behavior.
   await deliverOutboxEvent(io, outboxId);
 };
@@ -96,6 +98,9 @@ export const startBookingNotificationQueue = async (io) => {
   queueConnection = createConnection();
   workerConnection = createConnection();
   queue = new Queue(QUEUE_NAME, { connection: queueConnection });
+  queue.on("error", (error) => {
+    console.error("Booking notification queue error:", error.message);
+  });
 
   worker = new Worker(
     QUEUE_NAME,
