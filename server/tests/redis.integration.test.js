@@ -41,7 +41,7 @@ redisDescribe("Redis distributed reliability integration", () => {
     process.env.JWT_ACCESS_SECRET = "redis-integration-test-secret-long-enough-for-hmac";
 
     const redisModule = await import("../src/config/redis.js");
-    redisConnections = await redisModule.connectRedis();
+    redisConnections = await redisModule.connectRedis({ force: true });
     secondAdapterClients = await redisModule.createRedisAdapterClients();
 
     replSet = await MongoMemoryReplSet.create({
@@ -94,7 +94,7 @@ redisDescribe("Redis distributed reliability integration", () => {
         keyGenerator: () => "same-logical-client",
         standardHeaders: false,
         legacyHeaders: false,
-        store: createRedisRateLimitStore(prefix)
+        store: createRedisRateLimitStore(prefix, { force: true })
       }));
       app.get("/probe", (req, res) => res.status(200).json({ success: true }));
       return app;
