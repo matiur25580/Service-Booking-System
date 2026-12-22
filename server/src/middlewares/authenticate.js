@@ -10,7 +10,7 @@ export const authenticate = async (req, res, next) => {
 
     const token = authorization.slice(7);
     const payload = verifyAccessToken(token);
-    const user = await User.findById(payload.sub).select("_id name email role isActive providerVerificationStatus providerVerificationExpiresAt");
+    const user = await User.findById(payload.sub).select("_id name email role isActive providerVerificationStatus providerVerificationExpiresAt notificationPreferences");
 
     if (!user || !user.isActive || user.role !== payload.role) {
       return res.status(401).json({ success: false, message: "Invalid or inactive account." });
