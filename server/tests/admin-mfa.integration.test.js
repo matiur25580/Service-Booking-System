@@ -134,6 +134,7 @@ describe("Administrator TOTP MFA", () => {
       .get("/api/v1/auth/me")
       .set("Authorization", `Bearer ${refreshed.body.data.accessToken}`)
       .expect(200);
+    expect(refreshed.body.data.user.adminMfaEnabled).toBe(true);
 
     await request(app)
       .post("/api/v1/auth/admin/mfa/verify")
