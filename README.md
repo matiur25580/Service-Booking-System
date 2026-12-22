@@ -402,6 +402,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 | P0 | Staging readiness, secrets, health checks, recovery runbooks | Establish a verifiable release foundation | In progress / blocked by external configuration |
 | P0 | Redis shared limits, multi-node Socket.IO, durable notification outbox | Improve distributed reliability | Merged into main; staging Redis verification remains |
 | P0 | Queue metrics, dead-letter review/replay, tracing, alerting | Make background delivery supportable | Planned |
+| P0 | Booking-create idempotency, transactional record persistence, atomic webhook claims | Prevent duplicate booking effects and concurrent webhook processing | Implemented; staging verification pending |
 | P1 | Durable notification inbox API, unread state, recipient isolation and idempotent read operations | Recover booking history after missed real-time events | Implemented; device acknowledgement and preferences remain planned |
 | P1 | Provider verification, credential expiry, trust and safety workflows | Improve marketplace quality and customer confidence | Planned |
 | P1 | Booking reschedule request/approval with transactional slot replacement | Support schedule changes without double-booking or losing the original slot | Merged into main; backend integration, frontend build, and browser CI passed |
@@ -418,8 +419,8 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 
 ## Known limitations and verification status
 
-- 
-- Booking rescheduling is merged into `main` and covered by replica-set integration tests.
+- Booking rescheduling and lifecycle transition policy are merged into `main` and covered by replica-set integration tests.
+- Booking creation supports optional customer-scoped idempotency keys with a seven-day retention window; webhook event processing uses an atomic five-minute lease.
 - A hosted staging deployment and live staging smoke test have not been verified.
 - MongoDB staging credentials and connection configuration must be provided securely by the project owner.
 - The illustrative dashboard gallery is not evidence of live UI implementation or production data.
@@ -441,6 +442,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 - [Enterprise product roadmap](docs/enterprise-product-roadmap.md)
 - [Enterprise quality scorecard](docs/enterprise-quality-scorecard.md)
 - [Booking lifecycle and state transition model](docs/booking-lifecycle.md)
+- [Idempotency and retry guarantees](docs/idempotency-and-retries.md)
 - [Application threat model](docs/threat-model.md)
 - [Contributor guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
