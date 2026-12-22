@@ -7,7 +7,7 @@ const accessSecret = () => {
 };
 
 export const createAccessToken = (user) => jwt.sign(
-  { sub: user._id.toString(), role: user.role },
+  { sub: user._id.toString(), role: user.role, authVersion: user.authVersion || 0 },
   accessSecret(),
   { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || "15m", issuer: "service-booking-api", audience: "service-booking-client" }
 );
