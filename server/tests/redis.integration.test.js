@@ -164,4 +164,52 @@ redisDescribe("Redis distributed reliability integration", () => {
     expect(persisted.status).toBe("delivered");
     expect(persisted.attempts).toBe(1);
   });
+
+  it("replays a dead-letter outbox event once and refreshes queue metrics", async () => {
+    const queueModule = await import("../src/queues/booking-notifications.js");
+    const NotificationOutboxEvent = (await import("../src/models/NotificationOutboxEvent.js")).default;
+
+    const client = createClient(urlA, {
+      transports: ["websocket"],
+      auth: { accessToken },
+      reconnection: false,
+      timeout: 4000
+    });
+    clients.push(client);
+    await waitForEvent(client, "connect");
+
+    const event = await NotificationOutboxEvent.create({
+      eventName: "booking:status_updated",
+      recipientIds: [customer._id],
+      payload: {
+        event: "booking.status_updated",
+        booking: { id: "dead-letter-replay-probe", status: "confirmed" }
+      },
+      status: "dead_letter",
+      attempts: 5,
+      lastError: "Temporary downstream failure"
+    });
+
+    const delivered = waitForEvent(client, "booking:status_updated", 10000);
+    const replayed = await queueModule.replayDeadLetterOutboxEvent(event._id);
+    expect(replayed.status).toBe("pending");
+
+    const [payload] = await delivered;
+    expect(payload.booking.id).toBe("dead-letter-replay-probe");
+
+    let persisted;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      persisted = await NotificationOutboxEvent.findById(event._id).lean();
+      if (persisted.status === "delivered") break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(persisted.status).toBe("delivered");
+    expect(persisted.attempts).toBe(6);
+    expect(await queueModule.replayDeadLetterOutboxEvent(event._id)).toBeNull();
+
+    const snapshot = await queueModule.getNotificationQueueSnapshot();
+    expect(snapshot.configured).toBe(true);
+    expect(snapshot.ready).toBe(true);
+    expect(snapshot.outbox.delivered).toBeGreaterThanOrEqual(2);
+  });
 });
