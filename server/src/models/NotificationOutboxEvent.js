@@ -17,7 +17,7 @@ const notificationOutboxEventSchema = new mongoose.Schema({
   payload: { type: mongoose.Schema.Types.Mixed, required: true },
   status: {
     type: String,
-    enum: ["pending", "delivered"],
+    enum: ["pending", "delivered", "dead_letter"],
     default: "pending",
     index: true
   },
