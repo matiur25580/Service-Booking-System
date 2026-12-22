@@ -82,6 +82,8 @@ describe("Administrator TOTP MFA", () => {
       .expect(401);
 
     const stored = await User.findById(admin._id).select("+adminMfaSecretEncrypted");
+    const AdminAuditLog = (await import("../src/models/AdminAuditLog.js")).default;
+    expect(await AdminAuditLog.countDocuments({ actor: admin._id, action: "admin.mfa_enabled" })).toBe(1);
     expect(stored.adminMfaSecretEncrypted).not.toBe(secret);
     expect(stored.adminMfaEnabledAt).toBeTruthy();
 
