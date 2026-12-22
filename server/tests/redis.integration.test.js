@@ -205,7 +205,9 @@ redisDescribe("Redis distributed reliability integration", () => {
     }
     expect(persisted.status).toBe("delivered");
     expect(persisted.attempts).toBe(6);
-    expect(await queueModule.replayDeadLetterOutboxEvent(event._id)).toBeNull();
+    const AdminAuditLog = (await import("../src/models/AdminAuditLog.js")).default;
+    expect(await AdminAuditLog.countDocuments({ targetId: event._id, action: "notification_outbox.replay_requested" })).toBe(1);
+    expect(await queueModule.replayDeadLetterOutboxEvent(event._id, customer._id)).toBeNull();
 
     const snapshot = await queueModule.getNotificationQueueSnapshot();
     expect(snapshot.configured).toBe(true);
