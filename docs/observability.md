@@ -34,7 +34,7 @@ Authenticated administrators can inspect operational queue state:
 
 - `GET /api/v1/admin/notification-queue` returns queue readiness, BullMQ counts, and durable outbox counts.
 - `GET /api/v1/admin/notification-outbox/dead-letters?page=1&limit=20` lists dead-letter metadata without returning recipient IDs or notification payloads.
-- `POST /api/v1/admin/notification-outbox/dead-letters/:id/replay` atomically changes a dead-letter record back to pending and retries its existing failed BullMQ job, or enqueues it if the job is no longer retained. Repeated replay requests conflict after the first successful state transition. Each replay request is written to the admin audit log.
+- `POST /api/v1/admin/notification-outbox/dead-letters/:id/replay` claims a dead-letter record and writes its administrator audit entry in one MongoDB transaction before scheduling the BullMQ job. Repeated or concurrent replay requests can claim the record only once. If queue scheduling fails, the event is returned to dead-letter state while the audit entry remains as evidence of the attempted action. A later metrics-refresh failure is logged but never rolls back a successfully scheduled job.
 
 Replay is an operational action, not a guarantee of recipient-device acknowledgement. Review the underlying error and inbox state before replaying. A replay may publish an event more than once under at-least-once delivery semantics; consumers must remain idempotent.
 
