@@ -68,3 +68,18 @@ The provider workspace is available at `/provider` for authenticated provider ac
 - Reviewing customer bookings and advancing valid provider transitions (confirm, on the way, start, complete) or rejecting pending requests.
 
 The additional Playwright suite verifies provider service submission, availability publication, booking confirmation, and admin service approval with an audit-log entry. API responses are mocked at the browser boundary, so these tests verify frontend workflows and request behavior—not database transactions or actual server authorization. Those remain covered by API integration tests and must also be exercised in staging.
+
+
+## Realtime, location privacy, and reservation safety
+
+The booking integration suite now also exercises:
+
+- Customer cancellation and provider rejection each release every reserved slot, with slot state checked directly in MongoDB.
+- A provider can publish a location only through the authenticated provider route while the booking is trackable; only the owning customer can retrieve it.
+- A different customer cannot retrieve another customer's provider coordinates.
+- Provider GPS updates are limited to 12 requests per minute per provider/booking key; the thirteenth request in the same window is rejected with HTTP 429.
+- Stopping location sharing clears the stored coordinates and subsequent customer reads return 404.
+
+`booking-events.test.js` verifies booking events target only the customer/provider private user rooms, provider location events target only the customer room, and booking status payloads do not include provider coordinates.
+
+The rate limiter currently uses express-rate-limit's in-memory store. It is appropriate as a single-process baseline only; configure a shared Redis-backed store before running multiple API instances. These tests verify event routing helpers, not a live Socket.IO handshake or multi-node delivery. A real Socket.IO client/server integration test and staging verification remain release tasks.
