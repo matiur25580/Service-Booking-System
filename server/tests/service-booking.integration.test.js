@@ -355,6 +355,116 @@ describe("Service Booking API integration", () => {
   });
 
 
+  it("reschedules confirmed bookings atomically and supports rejection and withdrawal", async () => {
+    const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
+    const slotMs = 15 * 60 * 1000;
+    const firstStart = new Date(Math.ceil((Date.now() + 24 * 60 * 60 * 1000) / slotMs) * slotMs);
+    const starts = [0, 60, 120, 180].map((offset) => new Date(firstStart.getTime() + offset * 60 * 1000));
+
+    for (const startAt of starts) {
+      await request(app)
+        .post("/api/v1/availability")
+        .set("Authorization", `Bearer ${providerToken}`)
+        .send({
+          serviceId,
+          startAt: startAt.toISOString(),
+          endAt: new Date(startAt.getTime() + 30 * 60 * 1000).toISOString()
+        })
+        .expect(201);
+    }
+
+    const createConfirmedBooking = async (startAt) => {
+      const created = await request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({ serviceId, startAt: startAt.toISOString() })
+        .expect(201);
+      await request(app)
+        .patch(`/api/v1/bookings/${created.body.data.booking._id}/status`)
+        .set("Authorization", `Bearer ${providerToken}`)
+        .send({ status: "confirmed" })
+        .expect(200);
+      return created.body.data.booking;
+    };
+
+    const booking = await createConfirmedBooking(starts[0]);
+    const originalSlots = await AvailabilitySlot.find({ _id: { $in: booking.slotIds } }).lean();
+
+    const requested = await request(app)
+      .post(`/api/v1/bookings/${booking._id}/reschedule`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ startAt: starts[1].toISOString(), reason: "Customer appointment conflict." })
+      .expect(201);
+    expect(requested.body.data.booking.rescheduleRequest.status).toBe("pending");
+
+    const slotsBeforeApproval = await AvailabilitySlot.find({
+      provider: booking.provider,
+      startAt: { $gte: starts[0], $lt: new Date(starts[1].getTime() + 30 * 60 * 1000) }
+    }).sort({ startAt: 1 }).lean();
+    expect(slotsBeforeApproval.filter((slot) => slot.startAt < starts[1]).every((slot) => slot.status === "booked")).toBe(true);
+    expect(slotsBeforeApproval.filter((slot) => slot.startAt >= starts[1]).every((slot) => slot.status === "available")).toBe(true);
+
+    await request(app)
+      .patch(`/api/v1/bookings/${booking._id}/reschedule`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({ decision: "approve", note: "New appointment confirmed." })
+      .expect(200)
+      .then((response) => {
+        expect(new Date(response.body.data.booking.startAt).toISOString()).toBe(starts[1].toISOString());
+        expect(response.body.data.booking.rescheduleRequest.status).toBe("approved");
+        expect(response.body.data.booking.rescheduleHistory).toHaveLength(1);
+      });
+
+    const releasedOriginal = await AvailabilitySlot.find({ _id: { $in: originalSlots.map((slot) => slot._id) } }).lean();
+    expect(releasedOriginal.every((slot) => slot.status === "available" && slot.booking === null)).toBe(true);
+    const movedBooking = await (await import("../src/models/Booking.js")).default.findById(booking._id).lean();
+    const reservedNewSlots = await AvailabilitySlot.find({ _id: { $in: movedBooking.slotIds } }).lean();
+    expect(reservedNewSlots).toHaveLength(2);
+    expect(reservedNewSlots.every((slot) => slot.status === "booked" && slot.booking.toString() === booking._id)).toBe(true);
+
+    const rejectedBooking = await createConfirmedBooking(starts[2]);
+    await request(app)
+      .post(`/api/v1/bookings/${rejectedBooking._id}/reschedule`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ startAt: starts[3].toISOString() })
+      .expect(201);
+    await request(app)
+      .patch(`/api/v1/bookings/${rejectedBooking._id}/reschedule`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({ decision: "reject", note: "Provider is unavailable at that time." })
+      .expect(200);
+
+    const rejectedState = await (await import("../src/models/Booking.js")).default.findById(rejectedBooking._id).lean();
+    expect(new Date(rejectedState.startAt).toISOString()).toBe(starts[2].toISOString());
+    expect(rejectedState.rescheduleRequest.status).toBe("rejected");
+    expect(rejectedState.rescheduleHistory[0].decision).toBe("rejected");
+
+    await request(app)
+      .post(`/api/v1/bookings/${rejectedBooking._id}/reschedule`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ startAt: starts[3].toISOString() })
+      .expect(201);
+    await request(app)
+      .delete(`/api/v1/bookings/${rejectedBooking._id}/reschedule`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(200);
+
+    const withdrawnState = await (await import("../src/models/Booking.js")).default.findById(rejectedBooking._id).lean();
+    expect(new Date(withdrawnState.startAt).toISOString()).toBe(starts[2].toISOString());
+    expect(withdrawnState.rescheduleRequest.status).toBe("withdrawn");
+    expect(withdrawnState.rescheduleHistory.map((entry) => entry.decision)).toEqual(["rejected", "withdrawn"]);
+
+    const customerNotifications = await request(app)
+      .get("/api/v1/notifications?limit=50")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(200);
+    const bookingNotifications = customerNotifications.body.data.notifications.filter(
+      (notification) => [booking._id, rejectedBooking._id].includes(notification.data.bookingId)
+    );
+    expect(bookingNotifications.some((notification) => notification.type === "booking_reschedule_requested")).toBe(true);
+    expect(bookingNotifications.some((notification) => notification.type === "booking_reschedule_updated")).toBe(true);
+  });
+
   it("creates a server-priced Razorpay order, verifies capture, and fully refunds a cancelled booking", async () => {
     const slotMs = 15 * 60 * 1000;
     const startAt = new Date(Math.ceil((Date.now() + 5 * 60 * 60 * 1000) / slotMs) * slotMs);
