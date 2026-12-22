@@ -41,5 +41,5 @@ jobs:
       - name: Build Next.js frontend
         run: npm run build --workspace=client
 
-      - name: Run customer marketplace browser journeys
+      - name: Run customer, provider, and admin browser journeys
         run: npm run test:e2e --workspace=client
