@@ -1,11 +1,36 @@
+# Dependencies
 node_modules/
+**/node_modules/
+
+# Build output
 .next/
+out/
+dist/
+build/
+coverage/
+
+# Environment files
 .env
 .env.*
 !.env.example
-coverage/
+!.env.local.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Test artifacts
 playwright-report/
 test-results/
-.DS_Store
+
+# Local database backup artifacts
 backups/
 *.archive.gz
