@@ -157,5 +157,6 @@ Events are notifications, not durable messages. Clients should reconnect and ref
 All admin endpoints require a valid access token and the admin role.
 
 - `GET /admin/dashboard` — platform totals (users by role, active/pending services, booking lifecycle totals, review count and average rating), the latest eight bookings, and up to 20 pending service listings for moderation.
-- `GET /admin/users?page=1&limit=20&role=provider` — paginated user directory; password hashes are never selected.\n- `GET /admin/audit-logs?page=1&limit=20` — paginated admin moderation audit trail, including actor, action, target, and metadata.
+- `GET /admin/users?page=1&limit=20&role=provider` — paginated user directory; password hashes are never selected.
+- `GET /admin/audit-logs?page=1&limit=20` — paginated admin moderation audit trail, including actor, action, target, and metadata.
 - Existing `PATCH /services/:id/moderation` remains the admin service approval/rejection endpoint. Admins can approve or reject provider-submitted services with a rejection reason.
