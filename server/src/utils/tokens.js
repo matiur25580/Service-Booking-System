@@ -13,7 +13,7 @@ export const createAccessToken = (user) => jwt.sign(
 );
 
 export const createAdminMfaChallengeToken = (userId) => jwt.sign(
-  { sub: userId.toString(), purpose: "admin_mfa" },
+  { sub: userId.toString(), purpose: "admin_mfa", jti: crypto.randomBytes(16).toString("hex") },
   accessSecret(),
   { expiresIn: "5m", issuer: "service-booking-api", audience: "service-booking-admin-mfa" }
 );
