@@ -36,11 +36,8 @@ export const createBookingPaymentOrder = async ({ bookingId, customerId }) => {
   let payment = await Payment.findOne({ booking: booking._id });
 
   if (payment?.razorpayOrderId) {
-    if (payment.status === "failed") {
-      const error = new Error("This payment attempt failed. Contact support before creating another payment attempt.");
-      error.statusCode = 409;
-      throw error;
-    }
+    // Razorpay Orders can receive multiple payment attempts. Reuse the same
+    // server-created order instead of generating a second chargeable order.
     return { payment, order: { id: payment.razorpayOrderId, amount: payment.amountPaise, currency: payment.currency } };
   }
   if (payment) {
@@ -100,7 +97,9 @@ export const markPaymentCaptured = async ({ orderId, paymentEntity }) => {
 
   payment.razorpayPaymentId = paymentEntity.id;
   payment.paymentMethod = paymentEntity.method || null;
-  payment.status = "captured";
+  if (!["refund_pending", "refunded"].includes(payment.status)) {
+    payment.status = "captured";
+  }
   payment.capturedAt = payment.capturedAt || new Date();
   payment.lastGatewayError = null;
   await payment.save();
