@@ -28,6 +28,7 @@ describe("Service Booking API integration", () => {
     app = (await import("../src/app.js")).default;
     User = (await import("../src/models/User.js")).default;
     Category = (await import("../src/models/Category.js")).default;
+    await import("../src/models/IdempotencyRecord.js");
 
     await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
   });
@@ -246,6 +247,108 @@ describe("Service Booking API integration", () => {
         expect(response.body.data.stats.completedBookings).toBe(1);
         expect(response.body.data.stats.totalReviews).toBe(1);
       });
+  });
+
+  it("replays booking creation by idempotency key and rejects key reuse with a different payload", async () => {
+    const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
+    const Booking = (await import("../src/models/Booking.js")).default;
+    const IdempotencyRecord = (await import("../src/models/IdempotencyRecord.js")).default;
+    const slotMs = 15 * 60 * 1000;
+    const startAt = new Date(Math.ceil((Date.now() + 6 * 60 * 60 * 1000) / slotMs) * slotMs);
+    const concurrentStartAt = new Date(startAt.getTime() + 60 * 60 * 1000);
+
+    for (const start of [startAt, concurrentStartAt]) {
+      await request(app)
+        .post("/api/v1/availability")
+        .set("Authorization", `Bearer ${providerToken}`)
+        .send({
+          serviceId,
+          startAt: start.toISOString(),
+          endAt: new Date(start.getTime() + 30 * 60 * 1000).toISOString()
+        })
+        .expect(201);
+    }
+
+    const key = "integration-booking-intent-0001";
+    const payload = { serviceId, startAt: startAt.toISOString() };
+    const rollbackStartAt = new Date(startAt.getTime() + 2 * 60 * 60 * 1000);
+    const rollbackKey = "integration-booking-rollback-0003";
+    await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .set("Idempotency-Key", rollbackKey)
+      .send({ serviceId, startAt: rollbackStartAt.toISOString() })
+      .expect(409);
+    expect(await IdempotencyRecord.countDocuments({ key: rollbackKey })).toBe(0);
+
+    await request(app)
+      .post("/api/v1/availability")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({
+        serviceId,
+        startAt: rollbackStartAt.toISOString(),
+        endAt: new Date(rollbackStartAt.getTime() + 30 * 60 * 1000).toISOString()
+      })
+      .expect(201);
+    const afterRollbackRetry = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .set("Idempotency-Key", rollbackKey)
+      .send({ serviceId, startAt: rollbackStartAt.toISOString() })
+      .expect(201);
+    expect(afterRollbackRetry.body.data.booking.status).toBe("pending");
+
+
+    await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .set("Idempotency-Key", "bad")
+      .send(payload)
+      .expect(400);
+    const first = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .set("Idempotency-Key", key)
+      .send(payload)
+      .expect(201);
+
+    const replay = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .set("Idempotency-Key", key)
+      .send(payload)
+      .expect(201);
+
+    expect(replay.headers["idempotency-replayed"]).toBe("true");
+    expect(replay.body.data.booking._id).toBe(first.body.data.booking._id);
+    expect(await Booking.countDocuments({ _id: first.body.data.booking._id })).toBe(1);
+
+    await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .set("Idempotency-Key", key)
+      .send({ serviceId, startAt: concurrentStartAt.toISOString() })
+      .expect(409);
+
+    const concurrentKey = "integration-booking-intent-concurrent-0002";
+    const concurrentPayload = { serviceId, startAt: concurrentStartAt.toISOString() };
+    const concurrent = await Promise.all([
+      request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .set("Idempotency-Key", concurrentKey)
+        .send(concurrentPayload),
+      request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .set("Idempotency-Key", concurrentKey)
+        .send(concurrentPayload)
+    ]);
+
+    expect(concurrent.map((response) => response.status)).toEqual([201, 201]);
+    expect(concurrent[0].body.data.booking._id).toBe(concurrent[1].body.data.booking._id);
+    expect(concurrent.filter((response) => response.headers["idempotency-replayed"] === "true")).toHaveLength(1);
+    expect(await IdempotencyRecord.countDocuments({ actor: (await User.findOne({ email: "customer@example.test" }))._id })).toBe(3);
   });
 
   it("releases slots on cancellation and rejection and protects provider location access", async () => {
@@ -562,6 +665,13 @@ describe("Service Booking API integration", () => {
         id: orderId, amount: 85000, currency: "INR"
       });
 
+      const repeatedOrderResponse = await request(app)
+        .post(`/api/v1/payments/bookings/${bookingId}/order`)
+        .set("Authorization", `Bearer ${customerToken}`)
+        .expect(200);
+      expect(repeatedOrderResponse.body.data.order).toEqual(orderResponse.body.data.order);
+      expect(fetchMock.mock.calls.filter(([url, options]) => String(url).endsWith("/orders") && options?.method === "POST")).toHaveLength(1);
+
       const { createPaymentSignature } = await import("../src/utils/razorpay-signatures.js");
       await request(app)
         .post("/api/v1/payments/verify")
@@ -621,6 +731,28 @@ describe("Service Booking API integration", () => {
         .send(rawBody)
         .expect(200)
         .then((response) => expect(response.body.duplicate).toBe(true));
+
+      const concurrentEventId = "evt_test_payment_failed_concurrent_123";
+      const concurrentRawBody = JSON.stringify({
+        event: "payment.failed",
+        payload: { payment: { entity: { id: "pay_unmatched_concurrent", order_id: "order_unmatched_concurrent", status: "failed" } } }
+      });
+      const concurrentSignature = createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
+        .update(Buffer.from(concurrentRawBody))
+        .digest("hex");
+      const deliveries = await Promise.all([1, 2].map(() => request(app)
+        .post("/api/v1/payments/webhook")
+        .set("Content-Type", "application/json")
+        .set("x-razorpay-event-id", concurrentEventId)
+        .set("x-razorpay-signature", concurrentSignature)
+        .send(concurrentRawBody)));
+      expect(deliveries.map((response) => response.status)).toEqual([200, 200]);
+
+      const RazorpayWebhookEvent = (await import("../src/models/RazorpayWebhookEvent.js")).default;
+      const processedEvent = await RazorpayWebhookEvent.findOne({ eventId: concurrentEventId });
+      expect(processedEvent.status).toBe("processed");
+      expect(processedEvent.attempts).toBe(1);
+      expect(processedEvent.processingStartedAt).toBeNull();
     } finally {
       fetchMock.mockRestore();
       if (previous.keyId === undefined) delete process.env.RAZORPAY_KEY_ID;

@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
+import { createHash } from "node:crypto";
 import { getAllowedBookingTransitions } from "../domain/booking-state.js";
 import AvailabilitySlot from "../models/AvailabilitySlot.js";
 import Booking from "../models/Booking.js";
+import IdempotencyRecord from "../models/IdempotencyRecord.js";
 import Service from "../models/Service.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import NotificationOutboxEvent from "../models/NotificationOutboxEvent.js";
@@ -18,6 +20,51 @@ const bookingPopulation = [
   { path: "provider", select: "name" }
 ];
 
+const BOOKING_CREATE_OPERATION = "booking.create.v1";
+const IDEMPOTENCY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const BOOKING_CREATED_MESSAGE = "Booking request created. Waiting for provider confirmation.";
+
+const readIdempotencyKey = (req) => {
+  const supplied = req.get("Idempotency-Key");
+  if (supplied === undefined) return null;
+
+  const key = supplied.trim();
+  if (key.length < 8 || key.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(key)) {
+    const error = new Error("Idempotency-Key must contain 8–128 letters, digits, dots, underscores, colons, or hyphens.");
+    error.statusCode = 400;
+    throw error;
+  }
+  return key;
+};
+
+const hashBookingIntent = ({ serviceId, startAt }) => createHash("sha256")
+  .update(JSON.stringify({
+    serviceId: String(serviceId).toLowerCase(),
+    startAt: new Date(startAt).toISOString()
+  }))
+  .digest("hex");
+
+const sendBookingReplay = async ({ res, customerId, record }) => {
+  if (!record) return false;
+
+  const booking = await Booking.findOne({ _id: record.resourceId, customer: customerId })
+    .populate(bookingPopulation);
+  if (!booking) {
+    const error = new Error("The original booking for this idempotency key is no longer available.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  res.set("Idempotency-Replayed", "true");
+  res.set("Idempotency-Key-Expires-At", record.expiresAt.toISOString());
+  res.status(record.responseStatus || 201).json({
+    success: true,
+    message: BOOKING_CREATED_MESSAGE,
+    data: { booking }
+  });
+  return true;
+};
+
 export const createBooking = asyncHandler(async (req, res) => {
   const { serviceId, startAt } = req.validated.body;
   const start = new Date(startAt);
@@ -25,12 +72,47 @@ export const createBooking = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: "Choose a future start time aligned to a 15-minute boundary." });
   }
 
+  const idempotencyKey = readIdempotencyKey(req);
+  const requestHash = idempotencyKey ? hashBookingIntent({ serviceId, startAt }) : null;
+  const idempotencyScope = idempotencyKey ? {
+    actor: req.user._id,
+    operation: BOOKING_CREATE_OPERATION,
+    key: idempotencyKey
+  } : null;
+
+  if (idempotencyScope) {
+    // MongoDB TTL cleanup is asynchronous. Remove an expired matching key
+    // explicitly so a client can safely start a new intent after the window.
+    await IdempotencyRecord.deleteOne({
+      ...idempotencyScope,
+      expiresAt: { $lte: new Date() }
+    });
+  }
+
   const session = await mongoose.startSession();
   let createdBooking;
   let createdOutboxEvent;
+  let replayedRecord;
 
   try {
     await session.withTransaction(async () => {
+      createdBooking = undefined;
+      createdOutboxEvent = undefined;
+      replayedRecord = undefined;
+
+      if (idempotencyScope) {
+        const existing = await IdempotencyRecord.findOne(idempotencyScope).session(session);
+        if (existing) {
+          if (existing.requestHash !== requestHash) {
+            const error = new Error("This Idempotency-Key was already used with a different booking request.");
+            error.statusCode = 409;
+            throw error;
+          }
+          replayedRecord = existing;
+          return;
+        }
+      }
+
       const service = await Service.findOne({ _id: serviceId, status: "active" }).session(session);
       if (!service) {
         const error = new Error("Active service not found.");
@@ -116,18 +198,50 @@ export const createBooking = asyncHandler(async (req, res) => {
       await createBookingInboxNotifications({
         booking, eventId: outboxEventId.toString(), type: "booking_created", session
       });
+
+      if (idempotencyScope) {
+        await IdempotencyRecord.create([{
+          ...idempotencyScope,
+          requestHash,
+          resourceId: booking._id,
+          responseStatus: 201,
+          expiresAt: new Date(Date.now() + IDEMPOTENCY_RETENTION_MS)
+        }], { session });
+      }
+
       createdOutboxEvent = outboxEvent;
       createdBooking = booking;
     });
+  } catch (error) {
+    if (idempotencyScope && error.code === 11000) {
+      const existing = await IdempotencyRecord.findOne(idempotencyScope);
+      if (existing) {
+        if (existing.requestHash !== requestHash) {
+          const conflict = new Error("This Idempotency-Key was already used with a different booking request.");
+          conflict.statusCode = 409;
+          throw conflict;
+        }
+        replayedRecord = existing;
+      } else {
+        throw error;
+      }
+    } else {
+      throw error;
+    }
   } finally {
     await session.endSession();
+  }
+
+  if (replayedRecord) {
+    await sendBookingReplay({ res, customerId: req.user._id, record: replayedRecord });
+    return;
   }
 
   await createdBooking.populate(bookingPopulation);
   await publishOutboxEvent(req.app.get("io"), createdOutboxEvent._id);
   return res.status(201).json({
     success: true,
-    message: "Booking request created. Waiting for provider confirmation.",
+    message: BOOKING_CREATED_MESSAGE,
     data: { booking: createdBooking }
   });
 });

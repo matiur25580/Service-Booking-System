@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import MarketplaceNav from "../../../components/marketplace/MarketplaceNav";
 import { useAuth } from "../../../components/auth/AuthProvider";
 import { apiRequest } from "../../../lib/api";
@@ -15,6 +15,31 @@ function localDateValue(date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+const BOOKING_IDEMPOTENCY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+function getBookingIntentKey(serviceId, startAt) {
+  const storageKey = `booking-idempotency:${serviceId}:${startAt}`;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+    if (typeof saved?.key === "string"
+      && Number.isFinite(saved.createdAt)
+      && Date.now() - saved.createdAt < BOOKING_IDEMPOTENCY_RETENTION_MS) {
+      return { key: saved.key, storageKey };
+    }
+  } catch {
+    // Storage can be unavailable in restricted browser contexts; the in-memory
+    // key below still protects retries while this page remains mounted.
+  }
+
+  const key = crypto.randomUUID();
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify({ key, createdAt: Date.now() }));
+  } catch {
+    // Continue with the in-memory key when session storage is unavailable.
+  }
+  return { key, storageKey };
 }
 
 function validStartSlots(slots, durationMinutes) {
@@ -37,6 +62,7 @@ export default function ServiceDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [booking, setBooking] = useState(false);
+  const bookingIntentKey = useRef(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -80,14 +106,29 @@ export default function ServiceDetailsPage() {
     setBooking(true);
     setError("");
     try {
+      const intent = `${service._id}:${selectedStart}`;
+      if (!bookingIntentKey.current || bookingIntentKey.current.intent !== intent) {
+        bookingIntentKey.current = { intent, ...getBookingIntentKey(service._id, selectedStart) };
+      }
       await apiRequest("/bookings", {
         method: "POST",
         token: accessToken,
+        headers: { "Idempotency-Key": bookingIntentKey.current.key },
         body: JSON.stringify({ serviceId: service._id, startAt: selectedStart })
       });
+      try {
+        sessionStorage.removeItem(bookingIntentKey.current.storageKey);
+      } catch {
+        // The seven-day storage expiry is the fallback cleanup mechanism.
+      }
+      bookingIntentKey.current = null;
       router.push("/account/bookings");
     } catch (requestError) {
       setError(requestError.message);
+      if (requestError.status === 409 && requestError.message.includes("Idempotency-Key")) {
+        router.push("/account/bookings");
+        return;
+      }
       if (requestError.status === 409) {
         setSelectedStart("");
         const from = new Date(`${date}T00:00:00`);
