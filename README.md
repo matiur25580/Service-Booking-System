@@ -181,6 +181,7 @@ Implementation is committed for these phases. Runtime verification remains depen
 - Production readiness: [docs/production-readiness.md](docs/production-readiness.md)
 - Testing strategy: [docs/testing-strategy.md](docs/testing-strategy.md)
 - Enterprise product roadmap: [docs/enterprise-product-roadmap.md](docs/enterprise-product-roadmap.md)
+- Enterprise quality scorecard: [docs/enterprise-quality-scorecard.md](docs/enterprise-quality-scorecard.md)
 
 
 ## Browser end-to-end testing
