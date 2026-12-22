@@ -347,11 +347,12 @@ Never commit real credentials. Use local `.env` files for development and the ho
 | `MONGODB_URI` | API | MongoDB replica-set connection string |
 | `JWT_ACCESS_SECRET` | API | High-entropy access-token signing secret |
 | `JWT_ACCESS_EXPIRES_IN` | API | Access-token lifetime (example: `15m`) |
+| `ADMIN_MFA_ENCRYPTION_KEY` | API | 32-byte hexadecimal AES-256-GCM key for encrypted administrator TOTP secrets |
 | `CLIENT_URL` | API | Exact allowed frontend origin for CORS |
 | `NEXT_PUBLIC_API_URL` | Frontend | API origin, without the `/api/v1` suffix |
 | `REDIS_URL` | API | Private Redis/Valkey connection URL for shared limits, Socket.IO adapter, and BullMQ |
 
-The frontend API client appends `/api/v1` to `NEXT_PUBLIC_API_URL`. Do not include that suffix in the environment value. Redis is optional for single-process development; do not horizontally scale the API until a shared private Redis endpoint is configured.
+The frontend API client appends `/api/v1` to `NEXT_PUBLIC_API_URL`. Do not include that suffix in the environment value. Redis is optional for single-process development; do not horizontally scale the API until a shared private Redis endpoint is configured. Generate the administrator MFA key with `openssl rand -hex 32`, keep it stable in a secret manager, and never commit the real value. MFA is currently opt-in per administrator until the production rollout gate is completed.
 
 ## API overview
 
