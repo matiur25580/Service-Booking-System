@@ -11,7 +11,7 @@ const attachRedisErrorLogging = (client, label) => {
   });
 };
 
-export const isRedisConfigured = () => Boolean(process.env.REDIS_URL);
+export const isRedisConfigured = () => Boolean(process.env.REDIS_URL) && process.env.NODE_ENV !== "test";
 
 export const createRedisAdapterClients = async () => {
   if (!redisClient?.isReady) {
@@ -27,8 +27,8 @@ export const createRedisAdapterClients = async () => {
   return { pubClient, subClient };
 };
 
-export const connectRedis = async () => {
-  if (!isRedisConfigured()) return null;
+export const connectRedis = async ({ force = false } = {}) => {
+  if (!process.env.REDIS_URL || (!force && !isRedisConfigured())) return null;
   if (redisClient?.isReady && defaultAdapterClients) {
     return { client: redisClient, ...defaultAdapterClients };
   }
@@ -54,8 +54,8 @@ export const connectRedis = async () => {
   }
 };
 
-export const createRedisRateLimitStore = (prefix) => {
-  if (!isRedisConfigured()) return undefined;
+export const createRedisRateLimitStore = (prefix, { force = false } = {}) => {
+  if (!isRedisConfigured() && !force) return undefined;
 
   return new RedisStore({
     prefix,
