@@ -2,7 +2,6 @@ import { Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
 import NotificationOutboxEvent from "../models/NotificationOutboxEvent.js";
 import { getUserRoom } from "../realtime/socket.js";
-import { setNotificationQueueMetrics, recordNotificationJobFailure } from "../observability/metrics.js";
 
 const QUEUE_NAME = "booking-notifications";
 const POLL_INTERVAL_MS = 15000;
@@ -20,7 +19,7 @@ const createConnection = () => new IORedis(process.env.REDIS_URL, {
 });
 
 const deliverOutboxEvent = async (io, outboxId) => {
-  const event = await NotificationOutboxEvent.findOne({ _id: outboxId, status: "pending" });
+  const event = await NotificationOutboxEvent.findById(outboxId);
   if (!event || event.status === "delivered") return;
 
   try {
@@ -91,77 +90,6 @@ const enqueuePendingEvents = async () => {
   }
 };
 
-export const refreshNotificationQueueMetrics = async () => {
-  const states = ["waiting", "active", "delayed", "failed", "completed", "paused"];
-  const [jobCounts, pending, delivered, deadLetter, oldestPending] = await Promise.all([
-    queue ? queue.getJobCounts(...states) : Promise.resolve({}),
-    NotificationOutboxEvent.countDocuments({ status: "pending" }),
-    NotificationOutboxEvent.countDocuments({ status: "delivered" }),
-    NotificationOutboxEvent.countDocuments({ status: "dead_letter" }),
-    NotificationOutboxEvent.findOne({ status: "pending" }).sort({ createdAt: 1 }).select("createdAt").lean()
-  ]);
-
-  setNotificationQueueMetrics({
-    jobs: jobCounts,
-    outbox: { pending, delivered, dead_letter: deadLetter },
-    oldestPendingAgeSeconds: oldestPending
-      ? Math.max(0, (Date.now() - new Date(oldestPending.createdAt).getTime()) / 1000)
-      : 0
-  });
-
-  return { jobs: jobCounts, outbox: { pending, delivered, dead_letter: deadLetter } };
-};
-
-export const getNotificationQueueSnapshot = async () => {
-  const snapshot = await refreshNotificationQueueMetrics();
-  return {
-    configured: Boolean(queue),
-    ready: Boolean(worker && queue),
-    ...snapshot
-  };
-};
-
-export const replayDeadLetterOutboxEvent = async (outboxId) => {
-  if (!queue || !worker) {
-    const error = new Error("Notification queue is not configured or ready.");
-    error.code = "NOTIFICATION_QUEUE_UNAVAILABLE";
-    throw error;
-  }
-
-  const event = await NotificationOutboxEvent.findOneAndUpdate(
-    { _id: outboxId, status: "dead_letter" },
-    { $set: { status: "pending", lastError: null } },
-    { new: true }
-  );
-  if (!event) return null;
-
-  try {
-    const jobId = `booking-outbox-${event._id.toString()}`;
-    const existingJob = await queue.getJob(jobId);
-    if (existingJob) {
-      const state = await existingJob.getState();
-      if (state === "failed") {
-        await existingJob.retry();
-      } else if (state === "completed") {
-        await existingJob.remove();
-        await enqueueOutboxEvent(event._id);
-      }
-      // Waiting, active, delayed, and paused jobs already have a delivery attempt scheduled.
-    } else {
-      await enqueueOutboxEvent(event._id);
-    }
-
-    await refreshNotificationQueueMetrics();
-    return event;
-  } catch (error) {
-    await NotificationOutboxEvent.updateOne(
-      { _id: event._id, status: "pending" },
-      { $set: { status: "dead_letter", lastError: String(error.message).slice(0, 1000) } }
-    );
-    throw error;
-  }
-};
-
 export const publishOutboxEvent = async (io, outboxId) => {
   if (queue) {
     try {
@@ -202,7 +130,6 @@ export const startBookingNotificationQueue = async (io) => {
   );
 
   worker.on("failed", (job, error) => {
-    recordNotificationJobFailure();
     console.error("Booking notification job failed:", {
       jobId: job?.id,
       attemptsMade: job?.attemptsMade,
@@ -228,11 +155,10 @@ export const startBookingNotificationQueue = async (io) => {
 
   await Promise.all([queue.waitUntilReady(), worker.waitUntilReady()]);
   await enqueuePendingEvents();
-  await refreshNotificationQueueMetrics();
 
   poller = setInterval(() => {
-    Promise.all([enqueuePendingEvents(), refreshNotificationQueueMetrics()]).catch((error) => {
-      console.error("Notification outbox recovery or metrics refresh failed:", error.message);
+    enqueuePendingEvents().catch((error) => {
+      console.error("Notification outbox recovery scan failed:", error.message);
     });
   }, POLL_INTERVAL_MS);
   poller.unref?.();
