@@ -401,7 +401,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 | --- | --- | --- | --- |
 | P0 | Staging readiness, secrets, health checks, recovery runbooks | Establish a verifiable release foundation | In progress / blocked by external configuration |
 | P0 | Redis shared limits, multi-node Socket.IO, durable notification outbox | Improve distributed reliability | Merged into main; staging Redis verification remains |
-| P0 | Queue metrics, dead-letter review/replay, tracing, alerting | Make background delivery supportable | Planned |
+| P0 | Queue metrics, dead-letter review/replay, replay audit consistency, tracing, alerting | Make background delivery supportable | Queue metrics and guarded replay merged; transactional replay audit and failure-safe metrics handling under review; tracing and external alert routing remain planned |
 | P0 | Booking-create idempotency, transactional record persistence, atomic webhook claims | Prevent duplicate booking effects and concurrent webhook processing | Implemented; staging verification pending |
 | P1 | Durable notification inbox API, unread state, recipient isolation and idempotent read operations | Recover booking history after missed real-time events | Implemented; device acknowledgement and preferences remain planned |
 | P1 | Provider verification, credential expiry, trust and safety workflows | Improve marketplace quality and customer confidence | Planned |
