@@ -66,6 +66,23 @@ const enqueuePendingEvents = async () => {
 
   for (const event of pending) {
     try {
+      const jobId = `booking-outbox-${event._id.toString()}`;
+      const existingJob = await queue.getJob(jobId);
+      if (existingJob) {
+        const state = await existingJob.getState();
+        if (state === "failed" && existingJob.attemptsMade >= (existingJob.opts.attempts || 1)) {
+          await NotificationOutboxEvent.updateOne(
+            { _id: event._id, status: "pending" },
+            {
+              $set: {
+                status: "dead_letter",
+                lastError: String(existingJob.failedReason || "Notification delivery retries exhausted.").slice(0, 1000)
+              }
+            }
+          );
+        }
+        continue;
+      }
       await enqueueOutboxEvent(event._id);
     } catch (error) {
       console.error("Unable to enqueue notification outbox event:", error.message);
@@ -118,6 +135,19 @@ export const startBookingNotificationQueue = async (io) => {
       attemptsMade: job?.attemptsMade,
       message: error.message
     });
+    if (job && job.attemptsMade >= (job.opts.attempts || 1)) {
+      NotificationOutboxEvent.updateOne(
+        { _id: job.data.outboxId, status: "pending" },
+        {
+          $set: {
+            status: "dead_letter",
+            lastError: String(error.message).slice(0, 1000)
+          }
+        }
+      ).catch((updateError) => {
+        console.error("Unable to mark notification outbox event as dead letter:", updateError.message);
+      });
+    }
   });
   worker.on("error", (error) => {
     console.error("Booking notification worker error:", error.message);
