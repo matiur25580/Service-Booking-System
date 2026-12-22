@@ -42,7 +42,20 @@ Tune thresholds after observing real traffic; these are starting points, not est
 | Webhook failures | Any signature failure spike or repeated 5xx | Check provider configuration and signature verification |
 | Backup | Missed scheduled backup or failed restore drill | Escalate to database owner; do not claim recoverability |
 
-## 5. Backup and restore drill
+## 5. Notification queue inspection and recovery
+
+Use the admin-only queue endpoints documented in [Observability and alerting](observability.md). Start with the queue snapshot, then inspect dead-letter metadata and the associated application logs using the event's MongoDB ID. The list endpoint intentionally omits recipient IDs and notification payloads.
+
+Before replaying a dead-letter event:
+1. Confirm Redis and the notification worker are healthy.
+2. Inspect the recorded error and correlated application logs.
+3. Check the durable notification inbox and booking state.
+4. Replay only when the underlying failure is transient or corrected.
+5. Verify the event leaves dead-letter state and the expected inbox/real-time behavior is present.
+
+Replay is audited and guarded by an atomic dead-letter-to-pending transition. Delivery remains at-least-once; do not interpret server-side publication as proof that a recipient device displayed the notification.
+
+## 6. Backup and restore drill
 
 Use Atlas automated backups/PITR where the selected cluster tier supports them. Define RPO and RTO with the service owner and document the retention policy. A successful backup job is not enough: periodically restore into a separate, disposable database and verify expected collections and representative records.
 
@@ -60,13 +73,13 @@ The restore URI must target a separate disposable cluster/database with sufficie
 
 Record the drill date, source snapshot/backup ID, target, elapsed time, collection/document counts, errors, and measured RPO/RTO. A drill is not complete until a human confirms application-level reads from the restored dataset.
 
-## 6. Staging verification
+## 7. Staging verification
 
 Configure repository Actions secrets `STAGING_API_URL` and `STAGING_CLIENT_URL`, then manually run the **Staging smoke verification** workflow. It checks the API health payload, database connectivity, credentialed CORS for the intended frontend, and rejection of an untrusted origin.
 
 After the read-only smoke check, use dedicated synthetic accounts to verify customer/provider/admin journeys, a concurrent booking conflict, cancellation and slot release, Redis-backed two-instance fanout, and notification recovery. The workflow does not deploy services, create test accounts, run payment transactions, or verify live GPS hardware.
 
-## 7. Incident response and rollback
+## 8. Incident response and rollback
 
 1. Identify affected service, start time, and customer impact.
 2. Capture request IDs, deployment SHA, health state, queue depth, and dependency status.
@@ -76,7 +89,7 @@ After the read-only smoke check, use dedicated synthetic accounts to verify cust
 6. For booking incidents, preserve booking and slot history; never manually delete inventory records to silence an alert.
 7. Record timeline, root cause, remediation, and follow-up tests.
 
-## 8. External prerequisites still requiring owner action
+## 9. External prerequisites still requiring owner action
 
 - Provision and secure staging MongoDB replica-set and Redis services.
 - Configure Render services, domains, environment secrets, and network access.
