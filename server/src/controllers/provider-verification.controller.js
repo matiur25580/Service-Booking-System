@@ -88,9 +88,16 @@ export const listProviderVerifications = asyncHandler(async (req, res) => {
 
 export const reviewProviderVerification = asyncHandler(async (req, res) => {
   const { decision, note, validUntil } = req.validated.body;
+  const now = new Date();
+  if (decision === "approve" && await ProviderVerification.exists({
+    _id: req.validated.params.id,
+    status: "pending",
+    credentials: { $elemMatch: { expiresAt: { $lte: now } } }
+  })) {
+    return res.status(409).json({ success: false, message: "An expired credential cannot be approved. Ask the provider to submit current credentials." });
+  }
   const session = await mongoose.startSession();
   let reviewedRecord = null;
-  const now = new Date();
   try {
     await session.withTransaction(async () => {
       reviewedRecord = await ProviderVerification.findOneAndUpdate(
