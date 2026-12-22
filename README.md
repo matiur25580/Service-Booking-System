@@ -202,7 +202,7 @@ On the Redis/BullMQ candidate branch, notification records are written to a Mong
 ### Backend
 - Jest unit tests cover validators, authorization, and event-routing helpers.
 - Supertest API integration tests use an ephemeral MongoDB replica set through mongodb-memory-server.
-- Integration coverage includes authentication and refresh rotation, service moderation, audit creation, booking concurrency, booking lifecycle, duplicate-review prevention, slot release, provider-location ownership, rate limits, and location clearing.
+- Integration coverage includes authentication and refresh rotation, service moderation, audit creation, booking concurrency, booking lifecycle, durable customer/provider notification history, unread counts, mark-read ownership isolation, mark-all-read, duplicate-review prevention, slot release, provider-location ownership, rate limits, and location clearing.
 - Real Socket.IO client/server tests cover authenticated handshakes, expired/rejected credentials, private-room membership, participant-only booking events, customer-only location events, and disconnect cleanup.
 - Candidate PR #1 adds Redis integration tests for cross-instance rate limits, multi-node Socket.IO fanout, and BullMQ outbox delivery.
 
@@ -393,7 +393,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 | P0 | Staging readiness, secrets, health checks, recovery runbooks | Establish a verifiable release foundation | In progress / blocked by external configuration |
 | P0 | Redis shared limits, multi-node Socket.IO, durable notification outbox | Improve distributed reliability | Implemented on open PR #1; not merged |
 | P0 | Queue metrics, dead-letter review/replay, tracing, alerting | Make background delivery supportable | Planned |
-| P1 | Durable in-app notification inbox, unread state, replay and acknowledgement | Give users a recoverable notification experience | Planned |
+| P1 | Durable notification inbox API, unread state, recipient isolation and idempotent read operations | Recover booking history after missed real-time events | Implemented on open PR #1; frontend inbox UI and device acknowledgement planned |
 | P1 | Provider verification, credential expiry, trust and safety workflows | Improve marketplace quality and customer confidence | Planned |
 | P1 | Disputes, refunds, cancellation policy, service evidence and support cases | Support real-world service operations | Planned |
 | P1 | Fine-grained permissions, admin MFA, session/device management | Strengthen privileged access | Planned |
@@ -414,7 +414,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 - The illustrative dashboard gallery is not evidence of live UI implementation or production data.
 - Playwright browser tests mock API responses; they do not prove live staging integration.
 - Redis Free resources are not suitable as durable production queue infrastructure; confirm persistence, capacity, and paid-plan cost before production use.
-- BullMQ outbox delivery is at-least-once at the server-side publish boundary; recipient acknowledgement and durable inbox replay are future work.
+- BullMQ outbox delivery is at-least-once at the server-side publish boundary; durable booking notification history is implemented on PR #1, while frontend inbox UI and recipient-device acknowledgement remain future work.
 - Payment processing, refunds, payouts, provider identity verification, MFA, full observability, and multi-tenant business accounts remain roadmap items.
 
 ## Documentation
