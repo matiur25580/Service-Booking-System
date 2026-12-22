@@ -10,7 +10,7 @@ export const authenticate = async (req, res, next) => {
 
     const token = authorization.slice(7);
     const payload = verifyAccessToken(token);
-    const user = await User.findById(payload.sub).select("_id name email role isActive authVersion providerVerificationStatus providerVerificationExpiresAt notificationPreferences");
+    const user = await User.findById(payload.sub).select("_id name email role isActive authVersion adminMfaEnabledAt providerVerificationStatus providerVerificationExpiresAt notificationPreferences");
 
     if (!user || !user.isActive || user.role !== payload.role || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
       return res.status(401).json({ success: false, message: "Invalid or inactive account." });
