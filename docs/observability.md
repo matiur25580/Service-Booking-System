@@ -19,10 +19,24 @@ Available metrics:
 - http_request_duration_seconds: request latency histogram, sum, and count.
 - http_requests_in_flight: requests currently being processed.
 - process_uptime_seconds, process_resident_memory_bytes, and process_heap_used_bytes: process health signals.
+- booking_notification_jobs: BullMQ waiting, active, delayed, failed, completed, and paused job counts.
+- notification_outbox_events: durable MongoDB outbox counts by pending, delivered, and dead_letter status.
+- notification_outbox_oldest_pending_age_seconds: age of the oldest pending outbox event.
+- booking_notification_job_failures_total: failed job attempts observed by the current API process.
 
 Route labels use Express route templates rather than concrete URL paths. Query strings, request bodies, cookies, authorization headers, user IDs, booking IDs, and provider coordinates are not metric labels. The metrics scrape itself is excluded from request counters to avoid scrape feedback.
 
-Metrics are process-local. When running multiple API instances, scrape every instance or use a service-discovery target per instance; do not sum process gauges as if they were a single process. These metrics do not yet replace dedicated MongoDB, Redis, BullMQ, payment, or business-event instrumentation.
+Metrics are process-local. When running multiple API instances, scrape every instance or use a service-discovery target per instance; do not sum process gauges as if they were a single process. Queue and outbox gauges refresh every 15 seconds while the BullMQ worker is running and on admin snapshot reads. Queue job counts and failure counters are process-local; outbox counts come from MongoDB. These metrics do not yet replace dedicated MongoDB, Redis, payment, or business-event instrumentation.
+
+## Admin queue operations
+
+Authenticated administrators can inspect operational queue state:
+
+- `GET /api/v1/admin/notification-queue` returns queue readiness, BullMQ counts, and durable outbox counts.
+- `GET /api/v1/admin/notification-outbox/dead-letters?page=1&limit=20` lists dead-letter metadata without returning recipient IDs or notification payloads.
+- `POST /api/v1/admin/notification-outbox/dead-letters/:id/replay` atomically changes a dead-letter record back to pending and retries its existing failed BullMQ job, or enqueues it if the job is no longer retained. Repeated replay requests conflict after the first successful state transition. Each replay request is written to the admin audit log.
+
+Replay is an operational action, not a guarantee of recipient-device acknowledgement. Review the underlying error and inbox state before replaying. A replay may publish an event more than once under at-least-once delivery semantics; consumers must remain idempotent.
 
 ## Suggested initial alerts
 
