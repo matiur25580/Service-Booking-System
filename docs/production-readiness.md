@@ -90,3 +90,12 @@ Redis/BullMQ reliability, health probes, request logging, payment integration, a
 - [ ] Review the [Razorpay payment integration guide](payment-integration.md). Payment order creation, Checkout verification, signed webhook handling, and full-refund initiation are implemented on `main`; actual sandbox transaction/webhook verification remains pending. Provider payouts and split settlements are intentionally not implemented.
 
 See [operations runbook](operations-runbook.md) for health probes, log hygiene, alert thresholds, staging verification, and backup/restore operations.
+
+
+## Provider verification release gates
+
+- [ ] Verify provider-only submission and admin-only review authorization in staging.
+- [ ] Confirm approval/rejection updates the provider account and audit record atomically.
+- [ ] Verify expired credentials and expired approval windows no longer produce a public verified badge.
+- [ ] Establish the operational process and evidence sources administrators use to validate credentials with issuing authorities.
+- [ ] Before accepting identity-document uploads, configure private object storage, short-lived signed access, file type/size validation, malware scanning, access audit events, and retention/deletion policy. The current release stores credential metadata only and must not be represented as document upload/identity-proof automation.
