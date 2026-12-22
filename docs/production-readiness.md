@@ -18,7 +18,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Confirm HTTPS is enforced at the hosting edge; browser geolocation requires a secure context.
 - [ ] Verify CORS allows only the intended frontend origin and credentials.
 - [ ] Keep Helmet enabled and request body size limits in place.
-- [ ] Verify login, registration, and refresh rate limits in staging.
+- [ ] Verify login, registration, refresh, and provider-location rate limits in staging.
 - [ ] The included express-rate-limit default memory store is per process. Use a shared store (for example Redis) before running multiple API instances so limits are consistent across instances.
 - [ ] Confirm admin registration is disabled and admin accounts are provisioned through a trusted process.
 - [ ] Verify customer/provider/admin authorization for every protected route.
@@ -33,6 +33,7 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Test two concurrent booking requests for the same slot; only one must succeed.
 - [ ] Test transaction rollback when any slot in a multi-slot booking is unavailable.
 - [ ] Test slot release on cancellation and provider rejection.
+- [ ] Verify provider GPS updates are rate-limited per provider/booking and use a shared store in multi-instance deployments.
 - [ ] Test refresh-token rotation and revoked-session rejection.
 - [ ] Configure automated backups and verify a restore procedure.
 
@@ -41,7 +42,8 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Run the production Next.js build.
 - [ ] Test login, refresh restoration, logout, and protected navigation in a real browser.
 - [ ] Test provider location permission denial, sharing, stopping, reconnecting, and stale-location handling.
-- [ ] Verify Socket.IO rooms only deliver private booking events to the intended customer.
+- [ ] Verify Socket.IO rooms only deliver private booking events to the intended customer/provider.
+- [ ] Verify location events are emitted only to the booking customer and test real authenticated Socket.IO handshakes.
 - [ ] Confirm map tiles and geolocation work over HTTPS.
 
 ## Release and observability
@@ -55,4 +57,4 @@ This checklist is the release gate for the Service Booking System. A successful 
 
 ## Current automation scope
 
-GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite now includes a replica-set-backed API integration journey. It does not deploy the application or verify live browser, Socket.IO, provider-location, or staging behavior.
+GitHub Actions runs the backend Jest suite with coverage and builds the Next.js frontend on pushes and pull requests targeting `main`. The Jest suite includes replica-set-backed API integration checks for booking concurrency, cancellation/rejection slot release, provider-location ownership, location rate limits, and location clearing. Unit tests verify private realtime event routing helpers. It does not deploy the application or verify live Socket.IO handshakes, multi-node event delivery, or staging behavior.
