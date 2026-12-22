@@ -37,5 +37,7 @@ export const createBookingInboxNotifications = async ({ booking, eventId, type, 
     };
   });
 
-  await Notification.create(documents, { session });
+  // A single ordered insert keeps both recipient records inside the same
+  // MongoDB transaction without issuing parallel save operations on its session.
+  await Notification.insertMany(documents, { session, ordered: true });
 };
