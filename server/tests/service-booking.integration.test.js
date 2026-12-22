@@ -359,7 +359,7 @@ describe("Service Booking API integration", () => {
     const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
     const slotMs = 15 * 60 * 1000;
     const firstStart = new Date(Math.ceil((Date.now() + 24 * 60 * 60 * 1000) / slotMs) * slotMs);
-    const starts = [0, 60, 120, 180].map((offset) => new Date(firstStart.getTime() + offset * 60 * 1000));
+    const starts = [0, 60, 120, 180, 240].map((offset) => new Date(firstStart.getTime() + offset * 60 * 1000));
 
     for (const startAt of starts) {
       await request(app)
@@ -453,6 +453,34 @@ describe("Service Booking API integration", () => {
     expect(new Date(withdrawnState.startAt).toISOString()).toBe(starts[2].toISOString());
     expect(withdrawnState.rescheduleRequest.status).toBe("withdrawn");
     expect(withdrawnState.rescheduleHistory.map((entry) => entry.decision)).toEqual(["rejected", "withdrawn"]);
+
+    const conflictBooking = await createConfirmedBooking(starts[3]);
+    await request(app)
+      .post(`/api/v1/bookings/${conflictBooking._id}/reschedule`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ startAt: starts[4].toISOString() })
+      .expect(201);
+
+    const competingCustomer = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ name: "Competing Customer", email: "reschedule-conflict@example.test", password: "StrongPassword123" })
+      .expect(201);
+    await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${competingCustomer.body.data.accessToken}`)
+      .send({ serviceId, startAt: starts[4].toISOString() })
+      .expect(201);
+
+    await request(app)
+      .patch(`/api/v1/bookings/${conflictBooking._id}/reschedule`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({ decision: "approve" })
+      .expect(409);
+    const conflictState = await (await import("../src/models/Booking.js")).default.findById(conflictBooking._id).lean();
+    expect(new Date(conflictState.startAt).toISOString()).toBe(starts[3].toISOString());
+    expect(conflictState.rescheduleRequest.status).toBe("pending");
+    const stillReservedOriginal = await AvailabilitySlot.find({ _id: { $in: conflictBooking.slotIds } }).lean();
+    expect(stillReservedOriginal.every((slot) => slot.status === "booked" && slot.booking.toString() === conflictBooking._id)).toBe(true);
 
     const customerNotifications = await request(app)
       .get("/api/v1/notifications?limit=50")
