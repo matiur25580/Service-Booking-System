@@ -283,7 +283,7 @@ export const refresh = asyncHandler(async (req, res) => {
     clearRefreshCookie(res);
     return res.status(401).json({ success: false, message: "Refresh token is invalid or expired. Please log in again." });
   }
-  const user = await User.findById(currentSession.user).select("_id name email role isActive authVersion providerVerificationStatus providerVerificationExpiresAt");
+  const user = await User.findById(currentSession.user).select("_id name email role isActive authVersion adminMfaEnabledAt providerVerificationStatus providerVerificationExpiresAt");
   if (!user || !user.isActive) {
     clearRefreshCookie(res);
     return res.status(401).json({ success: false, message: "Account is unavailable." });
