@@ -12,7 +12,9 @@ The application is organized as an npm-workspaces monorepo:
 
 The browser communicates with the Express API over versioned HTTP endpoints under `/api/v1`. Authentication and authorization will be enforced by the API, not only by frontend route guards.
 
-Socket.IO runs on the same HTTP server as Express. It authenticates each connection with the short-lived access JWT, checks the current active user and role, and joins the connection to a private server-derived user room. Booking events are emitted only after MongoDB transactions commit. Booking state remains persisted in MongoDB; socket events are notifications, not the source of truth. Clients reconcile missed events through the booking REST endpoints.
+Socket.IO runs on the same HTTP server as Express. It authenticates each connection with the short-lived access JWT, checks the current active user and role, and joins the connection to a private server-derived user room. When REDIS_URL is configured, each API instance uses the Socket.IO Redis adapter so private-room broadcasts reach connected participants on every instance. Booking events are emitted only after MongoDB transactions commit. Booking state remains persisted in MongoDB; socket events are notifications, not the source of truth. Clients reconcile missed events through the booking REST endpoints.
+
+Authentication, registration, refresh, and provider-location rate limits use Redis-backed stores when REDIS_URL is configured. This shares counters across instances. Without Redis, the application intentionally uses process-local defaults for single-process development; horizontal scaling must not be enabled until shared Redis is provisioned.
 
 ## Core roles
 
