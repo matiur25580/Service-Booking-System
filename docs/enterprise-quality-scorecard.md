@@ -6,7 +6,7 @@
 
 ## Current evidence-based baseline
 
-**Main-branch baseline: 7.3/10. PR candidate-branch score: 7.7/10 (provisional).** The candidate score includes the Redis/BullMQ implementation on `feat/redis-distributed-reliability` after successful CI Run #94; it must not be attributed to `main` until PR #1 is reviewed and merged. This is a code-and-evidence review, not a live production audit, visual UX audit, penetration test, or load test.
+**Main-branch baseline: 7.3/10. PR candidate-branch score: 7.7/10 (provisional).** The candidate score includes the Redis/BullMQ implementation on `feat/redis-distributed-reliability` after successful CI Run #97; it must not be attributed to `main` until PR #1 is reviewed and merged. This is a code-and-evidence review, not a live production audit, visual UX audit, penetration test, or load test.
 
 | Dimension | Weight | Current score | Evidence and limitation |
 | --- | ---: | ---: | --- |
@@ -15,16 +15,16 @@
 | Data model and booking integrity | 10% | 8.5/10 | MongoDB replica-set transaction workflow, slot uniqueness, booking lifecycle, reviews and audit records documented and tested. |
 | Frontend workflows | 10% | 7.5/10 | Next.js App Router customer/provider/admin pages and Playwright journeys. No independent visual, accessibility, responsive-device, or usability audit has been completed. |
 | Security and privacy | 15% | 7.4/10 | JWT sessions, refresh rotation, RBAC, CORS, Helmet, input validation, location privacy tests, and Redis-shared authentication/provider-location rate limits. MFA, centralized security monitoring, and external security review remain gaps. |
-| Automated testing | 15% | 9.3/10 | Candidate Run #94 passed 12 Jest suites/50 tests, including Redis shared-counter, two-node Socket.IO, and BullMQ outbox delivery integration tests; Next.js production build and customer/provider/admin Playwright journeys also passed. Some browser tests mock API responses; CI is not staging verification. |
+| Automated testing | 15% | 9.3/10 | Candidate Run #97 passed 12 Jest suites/50 tests, including Redis shared-counter, two-node Socket.IO, and BullMQ outbox delivery integration tests; Next.js production build and customer/provider/admin Playwright journeys also passed. Some browser tests mock API responses; CI is not staging verification. |
 | Operations and scalability | 15% | 6.5/10 | Candidate branch adds shared Redis rate limits, multi-node Socket.IO fanout, BullMQ workers, transactional notification outbox, bounded retries, and pending-event recovery. No verified hosted staging deployment, Redis failover/load test, tracing, alerting, or restore drill. |
 | Documentation and developer experience | 5% | 9.0/10 | Architecture, database, API, testing, production-readiness, Render deployment, enterprise roadmap, Redis, and outbox delivery guarantees are documented. Keep docs synchronized with actual deployment. |
 | Payments and commercial operations | 5% | 1.5/10 | Payment gateway, immutable ledger, webhook reconciliation, refunds, and payouts are not verified as implemented. |
 
-Weighted main-branch baseline: **7.3/10**. Weighted PR candidate-branch result: **7.7/10 (provisional)**. The candidate score is not the merged repository score.
+Weighted main-branch baseline: **7.3/10**. Weighted PR candidate-branch result: **7.7/10 (provisional)**. The candidate score is not the merged repository score. The outbox `delivered` state represents server-side Socket.IO publication, not device acknowledgement; durable inbox delivery remains future work.
 
 ## Release evidence already verified
 
-- GitHub Actions Run #94 completed successfully on candidate commit `837045de6f0e05e7afa3303f2b9a853de29501b4`.
+- GitHub Actions Run #97 completed successfully on candidate commit `49a0b8907afa0683bebcf6ac4bbf8b62536a78df`.
 - Backend Jest: 12 suites and 50 tests passed, including Redis distributed rate-limit, multi-node Socket.IO, and BullMQ transactional outbox delivery coverage.
 - Next.js production build passed.
 - Customer, provider, and admin Playwright journeys passed.
