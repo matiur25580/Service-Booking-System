@@ -214,4 +214,26 @@ redisDescribe("Redis distributed reliability integration", () => {
     expect(snapshot.ready).toBe(true);
     expect(snapshot.outbox.delivered).toBeGreaterThanOrEqual(2);
   });
+  it("records only one audit entry for concurrent replay claims", async () => {
+    const queueModule = await import("../src/queues/booking-notifications.js");
+    const NotificationOutboxEvent = (await import("../src/models/NotificationOutboxEvent.js")).default;
+    const AdminAuditLog = (await import("../src/models/AdminAuditLog.js")).default;
+    const event = await NotificationOutboxEvent.create({
+      eventName: "booking:status_updated",
+      recipientIds: [customer._id],
+      payload: { booking: { id: "concurrent-replay-probe", status: "confirmed" } },
+      status: "dead_letter",
+      attempts: 5
+    });
+    const results = await Promise.all([
+      queueModule.replayDeadLetterOutboxEvent(event._id, customer._id),
+      queueModule.replayDeadLetterOutboxEvent(event._id, customer._id)
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await AdminAuditLog.countDocuments({
+      targetId: event._id,
+      action: "notification_outbox.replay_requested"
+    })).toBe(1);
+  });
+
 });
