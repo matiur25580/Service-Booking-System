@@ -121,6 +121,19 @@ describe("Socket.IO authenticated integration", () => {
     await User.updateOne({ _id: outsider._id }, { $set: { isActive: true } });
   });
 
+  it("rejects access tokens after the user's auth version is incremented", async () => {
+    const admin = await User.create({
+      name: "Revoked Socket Admin",
+      email: "revoked-socket-admin@example.test",
+      password: "StrongPassword123",
+      role: "admin"
+    });
+    const { createAccessToken } = await import("../src/utils/tokens.js");
+    const staleToken = createAccessToken(admin);
+    await User.updateOne({ _id: admin._id }, { $inc: { authVersion: 1 } });
+    await expectConnectionRejected(staleToken);
+  });
+
   it("disconnects an authenticated socket when its access token expires", async () => {
     const shortLivedToken = jwt.sign(
       { sub: provider._id.toString(), role: "provider" },
