@@ -450,6 +450,14 @@ describe("Service Booking API integration", () => {
       await request(app)
         .post("/api/v1/payments/webhook")
         .set("Content-Type", "application/json")
+        .set("x-razorpay-event-id", "evt_test_invalid_signature")
+        .set("x-razorpay-signature", "0".repeat(64))
+        .send(rawBody)
+        .expect(400);
+
+      await request(app)
+        .post("/api/v1/payments/webhook")
+        .set("Content-Type", "application/json")
         .set("x-razorpay-event-id", "evt_test_refund_processed_123")
         .set("x-razorpay-signature", webhookSignature)
         .send(rawBody)
