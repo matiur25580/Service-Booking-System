@@ -2,7 +2,7 @@
 
 A full-stack local services marketplace connecting customers with independent service providers.
 
-> **Current status:** Phases 1–13 have implementation commits. Phase 11 adds customer-facing service discovery, service details, availability selection, and booking requests. Phase 13 adds a provider workspace for service submissions, availability publishing, and booking management, plus provider/admin Playwright browser journeys. Phase 10 adds replica-set-backed API integration coverage for authentication, service moderation, booking concurrency, booking lifecycle, reviews, and admin audit data. GitHub Actions and live runtime results must still be checked independently.
+> **Current status:** Phases 1–14 have implementation commits. Phase 11 adds customer-facing service discovery, service details, availability selection, and booking requests. Phase 13 adds a provider workspace for service submissions, availability publishing, and booking management, plus provider/admin Playwright browser journeys. Phase 14 adds per-provider/booking GPS update rate limits, cancellation/rejection slot-release integration checks, location privacy tests, and private realtime event-routing tests. Phase 10 adds replica-set-backed API integration coverage for authentication, service moderation, booking concurrency, booking lifecycle, reviews, and admin audit data. GitHub Actions and live runtime results must still be checked independently.
 
 ## Technology
 
@@ -109,16 +109,17 @@ Service discovery supports text search, category/provider filters, currency-awar
 - Socket.IO authenticates the access token during the handshake and joins only a server-derived private user room.
 - Booking events are emitted only after the MongoDB transaction commits; MongoDB remains the source of truth.
 - Provider GPS sharing is opt-in, scoped to an owned active booking, visible only to that booking customer, and cleared when sharing stops or the booking ends.
-- Login, registration, and refresh endpoints have per-process rate limits; use a shared rate-limit store before horizontally scaling the API.
+- Login, registration, refresh, and provider GPS update endpoints have per-process rate limits; use a shared Redis-backed rate-limit store before horizontally scaling the API.
 
 ## Testing and CI
 
 - Unit tests cover validators and role authorization.
 - The API integration suite uses Supertest and an ephemeral MongoDB replica set.
-- The critical integration journey covers customer/provider registration, refresh-token rotation and replay rejection, admin-only service approval, audit-log creation, simultaneous booking attempts, provider booking transitions, and duplicate-review prevention.
+- The replica-set-backed integration suite covers customer/provider registration, refresh-token rotation and replay rejection, admin-only service approval, audit-log creation, simultaneous booking attempts, provider booking transitions, duplicate-review prevention, cancellation/rejection slot release, provider-location ownership, location rate limits, and location clearing.
+- Realtime unit tests verify booking event delivery targets only the relevant private user rooms and provider-location events target only the booking customer.
 - GitHub Actions runs the Jest suite with coverage, builds the Next.js frontend, and executes Playwright customer, provider, and admin browser journeys on pushes and pull requests targeting `main`.
 - The Playwright suite uses mocked API responses and covers marketplace search, booking submission/conflict recovery, provider service submission, availability publication, booking confirmation, and admin service approval/audit visibility.
-- Provider/admin browser journeys, real Socket.IO private-room delivery, provider-location privacy, and a deployed staging environment remain unverified.
+- Real authenticated Socket.IO handshakes, multi-instance event delivery, and a deployed staging environment remain unverified. The location rate limiter currently uses an in-memory per-process store.
 
 Run:
 
@@ -142,6 +143,7 @@ npm run build --workspace=client
 11. Customer marketplace browsing, service details, availability selection, and booking request UI
 12. Playwright Chromium end-to-end tests for customer marketplace journeys
 13. Provider workspace and provider/admin browser workflow tests
+14. GPS update rate limits, private realtime event routing tests, location privacy, and booking slot-release integration tests
 
 Implementation is committed for these phases. Runtime verification remains dependent on a successful local or GitHub Actions test/build run and staging checks.
 
