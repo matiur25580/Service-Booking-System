@@ -10,6 +10,7 @@ describe("Administrator TOTP MFA", () => {
   let User;
   let admin;
   let adminToken;
+  let initialRefreshCookie;
 
   beforeAll(async () => {
     process.env.NODE_ENV = "test";
@@ -36,6 +37,7 @@ describe("Administrator TOTP MFA", () => {
       .send({ email: admin.email, password: "StrongPassword123" })
       .expect(200);
     adminToken = login.body.data.accessToken;
+    initialRefreshCookie = login.headers["set-cookie"][0].split(";")[0];
   });
 
   afterAll(async () => {
@@ -60,10 +62,11 @@ describe("Administrator TOTP MFA", () => {
     expect(setup.body.data.provisioningUri).toContain("otpauth://totp/");
     expect(setup.body.data.provisioningUri).toContain(encodeURIComponent(admin.email));
 
+    const invalidCode = String((Number(getAdminTotpCode(secret)) + 1) % 1000000).padStart(6, "0");
     await request(app)
       .post("/api/v1/auth/admin/mfa/confirm")
       .set("Authorization", `Bearer ${adminToken}`)
-      .send({ password: "StrongPassword123", code: "000000" })
+      .send({ password: "StrongPassword123", code: invalidCode })
       .expect(400);
 
     const setupCode = getAdminTotpCode(secret);
@@ -81,7 +84,7 @@ describe("Administrator TOTP MFA", () => {
     const oldRefresh = await request(app)
       .post("/api/v1/auth/refresh")
       .set("Origin", process.env.CLIENT_URL)
-      .set("Cookie", "refreshToken=not-a-valid-session")
+      .set("Cookie", initialRefreshCookie)
       .expect(401);
     expect(oldRefresh.body.success).toBe(false);
 
@@ -97,7 +100,7 @@ describe("Administrator TOTP MFA", () => {
     await request(app)
       .post("/api/v1/auth/admin/mfa/verify")
       .set("Origin", process.env.CLIENT_URL)
-      .send({ challengeToken, code: "000000" })
+      .send({ challengeToken, code: invalidCode })
       .expect(401);
 
     const loginCode = getAdminTotpCode(secret);
