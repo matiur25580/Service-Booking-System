@@ -19,7 +19,7 @@ const getRouteLabel = (req) => {
 };
 
 export const metricsMiddleware = (req, res, next) => {
-  if (req.path === "/metrics") return next();
+  if (req.path.endsWith("/metrics")) return next();
 
   requestsInFlight += 1;
   const startedAt = process.hrtime.bigint();
