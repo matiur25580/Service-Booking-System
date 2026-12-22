@@ -99,7 +99,7 @@ export const createBookingPaymentOrder = async ({ bookingId, customerId }) => {
 };
 
 export const markPaymentCaptured = async ({ orderId, paymentEntity }) => {
-  const payment = await Payment.findOne({ razorpayOrderId: orderId });
+  let payment = await Payment.findOne({ razorpayOrderId: orderId });
   if (!payment) return null;
 
   if (Number(paymentEntity.amount) !== payment.amountPaise || paymentEntity.currency !== payment.currency) {
