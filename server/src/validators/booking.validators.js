@@ -49,6 +49,24 @@ export const bookingCreateSchema = z.object({
   query: z.object({})
 });
 
+export const bookingRescheduleCreateSchema = z.object({
+  body: z.object({
+    startAt: isoDate,
+    reason: z.string().trim().max(500).optional()
+  }),
+  params: z.object({ id: objectId }),
+  query: z.object({})
+});
+
+export const bookingRescheduleRespondSchema = z.object({
+  body: z.object({
+    decision: z.enum(["approve", "reject"]),
+    note: z.string().trim().max(500).optional()
+  }),
+  params: z.object({ id: objectId }),
+  query: z.object({})
+});
+
 export const bookingStatusSchema = z.object({
   body: z.object({
     status: z.enum(["confirmed", "on_the_way", "in_progress", "completed", "cancelled", "rejected"]),
