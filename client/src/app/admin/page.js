@@ -129,7 +129,7 @@ export default function AdminDashboardPage() {
                 <div key={log._id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
                   <div>
                     <p className="font-semibold text-slate-900">{log.action.replaceAll(".", " ")}</p>
-                    <p className="mt-1 text-slate-500">By {log.actor?.name || "Admin"} · {log.metadata?.serviceTitle || "Service"}</p>
+                    <p className="mt-1 text-slate-500">By {log.actor?.name || "Admin"} · {log.metadata?.businessName || log.metadata?.serviceTitle || log.targetType}</p>
                   </div>
                   <time className="text-slate-500">{new Date(log.createdAt).toLocaleString()}</time>
                 </div>
