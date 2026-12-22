@@ -118,17 +118,37 @@ export const initiateFullRefundForBooking = async (bookingId) => {
   if (payment.status === "refunded") return { payment, alreadyRefunded: true };
 
   const now = new Date();
-  const leaseExpired = !payment.refundAttemptedAt || now.getTime() - payment.refundAttemptedAt.getTime() > 120000;
-  if (!leaseExpired) return { payment, pending: true };
+  const leaseCutoff = new Date(now.getTime() - 120000);
+  const idempotencyKey = payment.refundIdempotencyKey || randomUUID();
+  const receipt = payment.refundReceipt || `rf_${payment._id.toString().slice(-20)}`;
 
-  if (!payment.refundIdempotencyKey) {
-    payment.refundIdempotencyKey = randomUUID();
-    payment.refundReceipt = `rf_${payment._id.toString().slice(-20)}`;
+  // Claim a single refund attempt atomically. Concurrent webhook deliveries and
+  // booking-status retries cannot issue parallel refund requests.
+  const claimFilter = payment.status === "captured"
+    ? { _id: payment._id, status: "captured" }
+    : {
+        _id: payment._id,
+        status: "refund_pending",
+        $or: [
+          { refundAttemptedAt: null },
+          { refundAttemptedAt: { $lt: leaseCutoff } }
+        ]
+      };
+
+  payment = await Payment.findOneAndUpdate(claimFilter, {
+    $set: {
+      status: "refund_pending",
+      refundStatus: "pending",
+      refundAttemptedAt: now,
+      refundIdempotencyKey: idempotencyKey,
+      refundReceipt: receipt
+    }
+  }, { new: true });
+
+  if (!payment) {
+    const latest = await Payment.findOne({ booking: booking._id });
+    return { payment: latest, pending: true };
   }
-  payment.status = "refund_pending";
-  payment.refundStatus = "pending";
-  payment.refundAttemptedAt = now;
-  await payment.save();
 
   try {
     const refund = await razorpayRequest(`/payments/${payment.razorpayPaymentId}/refund`, {
@@ -149,10 +169,15 @@ export const initiateFullRefundForBooking = async (bookingId) => {
     await payment.save();
     return { payment, refund };
   } catch (error) {
-    payment.lastGatewayError = String(error.message).slice(0, 500);
-    // Allow a retry after an ambiguous response, reusing the exact idempotency key.
-    payment.refundAttemptedAt = new Date(0);
-    await payment.save();
+    await Payment.updateOne(
+      { _id: payment._id, status: "refund_pending", refundIdempotencyKey: payment.refundIdempotencyKey },
+      {
+        $set: {
+          lastGatewayError: String(error.message).slice(0, 500),
+          refundAttemptedAt: new Date(0)
+        }
+      }
+    );
     throw error;
   }
 };
