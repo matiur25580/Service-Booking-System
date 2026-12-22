@@ -10,6 +10,7 @@ const labels = {
   totalUsers: "Total users",
   customers: "Customers",
   providers: "Providers",
+  pendingVerifications: "Provider verifications pending",
   activeServices: "Active services",
   pendingServices: "Services awaiting review",
   totalBookings: "Total bookings",
