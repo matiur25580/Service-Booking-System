@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import MarketplaceNav from "../../../components/marketplace/MarketplaceNav";
 import { useAuth } from "../../../components/auth/AuthProvider";
 import { apiRequest } from "../../../lib/api";
@@ -37,6 +37,7 @@ export default function ServiceDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [booking, setBooking] = useState(false);
+  const bookingIntentKey = useRef(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -80,14 +81,21 @@ export default function ServiceDetailsPage() {
     setBooking(true);
     setError("");
     try {
+      if (!bookingIntentKey.current) bookingIntentKey.current = crypto.randomUUID();
       await apiRequest("/bookings", {
         method: "POST",
         token: accessToken,
+        headers: { "Idempotency-Key": bookingIntentKey.current },
         body: JSON.stringify({ serviceId: service._id, startAt: selectedStart })
       });
+      bookingIntentKey.current = null;
       router.push("/account/bookings");
     } catch (requestError) {
       setError(requestError.message);
+      if (requestError.status === 409 && requestError.message.includes("Idempotency-Key")) {
+        router.push("/account/bookings");
+        return;
+      }
       if (requestError.status === 409) {
         setSelectedStart("");
         const from = new Date(`${date}T00:00:00`);

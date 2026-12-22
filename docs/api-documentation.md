@@ -69,6 +69,8 @@ Provider only. Removes an owned, future, available slot. Booked slots cannot be 
 ### POST /bookings
 Customer only. Request body fields: serviceId and startAt. The service duration determines how many consecutive 15-minute units are required. The API reserves all units and creates the booking in one MongoDB transaction. A competing request receives HTTP 409 if the selected inventory is no longer available. The booking begins in pending.
 
+Clients should send an `Idempotency-Key` header (8–128 safe ASCII characters) and reuse the same key only when retrying the same booking intent. The key is scoped to the authenticated customer and normalized request payload. A replay returns the original booking with HTTP 201 and `Idempotency-Replayed: true`; reusing a key with a different payload returns HTTP 409. Keys are retained for seven days. Requests without the header remain supported but are not protected from duplicate submissions.
+
 ### GET /bookings/mine
 Customer/provider only. Returns the authenticated user's bookings with pagination and optional status filter.
 

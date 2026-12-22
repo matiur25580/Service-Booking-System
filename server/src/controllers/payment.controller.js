@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Booking from "../models/Booking.js";
 import Payment from "../models/Payment.js";
 import RazorpayWebhookEvent from "../models/RazorpayWebhookEvent.js";
@@ -88,12 +89,15 @@ export const retryBookingRefund = asyncHandler(async (req, res) => {
   return res.status(202).json({ success: true, message: "Refund reconciliation requested.", data: result });
 });
 
+const WEBHOOK_PROCESSING_LEASE_MS = 5 * 60 * 1000;
+
 export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
-  const eventId = req.get("x-razorpay-event-id");
+  const eventId = req.get("x-razorpay-event-id")?.trim();
   const signature = req.get("x-razorpay-signature");
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
 
-  if (!eventId || !verifyWebhookSignature({ rawBody: req.rawBody, signature, secret })) {
+  if (!eventId || eventId.length > 255
+    || !verifyWebhookSignature({ rawBody: req.rawBody, signature, secret })) {
     return res.status(400).json({ success: false, message: "Invalid Razorpay webhook signature or event ID." });
   }
 
@@ -116,7 +120,50 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
       event = await RazorpayWebhookEvent.findOne({ eventId });
     }
   }
-  if (event.status === "processed") return res.status(200).json({ success: true, duplicate: true });
+  if (!event) {
+    const error = new Error("Webhook event could not be persisted.");
+    error.statusCode = 503;
+    throw error;
+  }
+  if (event.eventName !== payload.event) {
+    return res.status(409).json({ success: false, message: "Webhook event ID was already used for a different event." });
+  }
+  if (event.status === "processed") {
+    return res.status(200).json({ success: true, duplicate: true });
+  }
+
+  const now = new Date();
+  const processingToken = randomUUID();
+  const staleBefore = new Date(now.getTime() - WEBHOOK_PROCESSING_LEASE_MS);
+  const claimedEvent = await RazorpayWebhookEvent.findOneAndUpdate({
+    _id: event._id,
+    $or: [
+      { status: { $in: ["received", "failed"] } },
+      { status: "processing", processingStartedAt: { $lte: staleBefore } },
+      { status: "processing", processingStartedAt: null }
+    ]
+  }, {
+    $set: {
+      status: "processing",
+      processingStartedAt: now,
+      processingToken,
+      lastError: null
+    },
+    $inc: { attempts: 1 }
+  }, { new: true });
+
+  if (!claimedEvent) {
+    const current = await RazorpayWebhookEvent.findById(event._id);
+    if (current?.status === "processed") {
+      return res.status(200).json({ success: true, duplicate: true });
+    }
+    if (current?.status === "processing") {
+      return res.status(200).json({ success: true, duplicate: true, processing: true });
+    }
+    return res.status(503).json({ success: false, message: "Webhook event could not be claimed; retry delivery." });
+  }
+
+  const claim = { _id: claimedEvent._id, status: "processing", processingToken };
 
   try {
     if (payload.event === "payment.captured" || payload.event === "order.paid") {
@@ -163,17 +210,21 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
       }
     }
 
-    event.status = "processed";
-    event.attempts += 1;
-    event.processedAt = new Date();
-    event.lastError = null;
-    await event.save();
+    const completed = await RazorpayWebhookEvent.updateOne(claim, {
+      $set: { status: "processed", processedAt: new Date(), lastError: null },
+      $unset: { processingStartedAt: 1, processingToken: 1 }
+    });
+    if (completed.modifiedCount !== 1) {
+      const error = new Error("Webhook processing lease was lost before completion.");
+      error.statusCode = 503;
+      throw error;
+    }
     return res.status(200).json({ success: true });
   } catch (error) {
-    event.status = "failed";
-    event.attempts += 1;
-    event.lastError = String(error.message).slice(0, 500);
-    await event.save();
+    await RazorpayWebhookEvent.updateOne(claim, {
+      $set: { status: "failed", lastError: String(error.message).slice(0, 500) },
+      $unset: { processingStartedAt: 1, processingToken: 1 }
+    });
     throw error;
   }
 });

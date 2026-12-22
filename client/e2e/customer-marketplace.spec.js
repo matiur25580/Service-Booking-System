@@ -29,6 +29,7 @@ function nextDayAtTen(from) {
 
 async function mockMarketplaceApi(page, { authenticated = false, bookingConflict = false } = {}) {
   let bookingAttempts = 0;
+  const bookingKeys = [];
   await page.route(API, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -92,6 +93,7 @@ async function mockMarketplaceApi(page, { authenticated = false, bookingConflict
 
     if (path === "/bookings" && request.method() === "POST") {
       bookingAttempts += 1;
+      bookingKeys.push(request.headers()["idempotency-key"]);
       if (bookingConflict && bookingAttempts === 1) {
         return route.fulfill({
           status: 409,
@@ -123,6 +125,7 @@ async function mockMarketplaceApi(page, { authenticated = false, bookingConflict
 
   // Keep the authenticated UI tests deterministic without requiring a live Socket.IO server.
   await page.route("**/socket.io/**", (route) => route.abort());
+  return { bookingKeys };
 }
 
 test("customer can browse and search approved services", async ({ page }) => {
@@ -140,7 +143,7 @@ test("customer can browse and search approved services", async ({ page }) => {
 });
 
 test("signed-in customer can request an available service booking", async ({ page }) => {
-  await mockMarketplaceApi(page, { authenticated: true });
+  const api = await mockMarketplaceApi(page, { authenticated: true });
   await page.goto(`/services/${SERVICE_ID}`);
 
   await expect(page.getByRole("heading", { name: "Home plumbing repair" })).toBeVisible();
@@ -152,10 +155,12 @@ test("signed-in customer can request an available service booking", async ({ pag
   await expect(page).toHaveURL(/\/account\/bookings$/);
   await expect(page.getByRole("heading", { name: "My bookings" })).toBeVisible();
   await expect(page.getByText("No bookings yet.")).toBeVisible();
+  expect(api.bookingKeys).toHaveLength(1);
+  expect(api.bookingKeys[0]).toMatch(/^[A-Za-z0-9-]{36}$/);
 });
 
-test("booking conflict is shown and the customer can retry after availability refresh", async ({ page }) => {
-  await mockMarketplaceApi(page, { authenticated: true, bookingConflict: true });
+test("booking conflict is shown and the customer can retry with the same idempotency key", async ({ page }) => {
+  const api = await mockMarketplaceApi(page, { authenticated: true, bookingConflict: true });
   await page.goto(`/services/${SERVICE_ID}`);
 
   await page.getByRole("button", { name: /10:00/ }).click();
@@ -165,4 +170,6 @@ test("booking conflict is shown and the customer can retry after availability re
   await page.getByRole("button", { name: /10:00/ }).click();
   await page.getByRole("button", { name: "Request booking" }).click();
   await expect(page).toHaveURL(/\/account\/bookings$/);
+  expect(api.bookingKeys).toHaveLength(2);
+  expect(api.bookingKeys[0]).toBe(api.bookingKeys[1]);
 });
