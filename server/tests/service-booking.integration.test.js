@@ -17,7 +17,6 @@ describe("Service Booking API integration", () => {
   let serviceId;
 
   beforeAll(async () => {
-    process.env.NODE_ENV = "test";
     process.env.CLIENT_URL = "http://localhost:3000";
     process.env.JWT_ACCESS_SECRET = "integration-test-secret-that-is-long-enough-for-hmac";
 
@@ -390,7 +389,6 @@ describe("Service Booking API integration", () => {
     const booking = await createConfirmedBooking(starts[0]);
     const originalSlots = await AvailabilitySlot.find({ _id: { $in: booking.slotIds } }).lean();
 
-    process.env.NODE_ENV = "development";
     const requestedResponse = await request(app)
       .post(`/api/v1/bookings/${booking._id}/reschedule`)
       .set("Authorization", `Bearer ${customerToken}`)
