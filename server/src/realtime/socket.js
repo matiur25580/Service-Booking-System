@@ -23,7 +23,7 @@ export const initializeSocketServer = (httpServer, redisClients = null) => {
     pingTimeout: 20000
   });
 
-  if (redisClients?.pubClient?.isReady && redisClients?.subClient?.isReady) {
+  if (redisClients?.pubClient?.status === "ready" && redisClients?.subClient?.status === "ready") {
     io.adapter(createAdapter(redisClients.pubClient, redisClients.subClient));
   }
 
