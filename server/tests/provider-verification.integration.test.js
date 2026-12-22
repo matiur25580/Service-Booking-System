@@ -1,0 +1,119 @@
+import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
+import mongoose from "mongoose";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
+import request from "supertest";
+
+describe("Provider verification API integration", () => {
+  let replSet;
+  let app;
+  let User;
+  let providerToken;
+  let customerToken;
+  let adminToken;
+
+  beforeAll(async () => {
+    process.env.CLIENT_URL = "http://localhost:3000";
+    process.env.JWT_ACCESS_SECRET = "provider-verification-integration-secret-long-enough";
+    replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
+    await mongoose.connect(replSet.getUri());
+    app = (await import("../src/app.js")).default;
+    User = (await import("../src/models/User.js")).default;
+    await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
+
+    const provider = await request(app).post("/api/v1/auth/register").send({
+      name: "Verified Provider", email: "verified-provider@example.test",
+      password: "StrongPassword123", role: "provider"
+    }).expect(201);
+    providerToken = provider.body.data.accessToken;
+
+    const customer = await request(app).post("/api/v1/auth/register").send({
+      name: "Verification Customer", email: "verification-customer@example.test",
+      password: "StrongPassword123"
+    }).expect(201);
+    customerToken = customer.body.data.accessToken;
+
+    const admin = await User.create({
+      name: "Trust Admin", email: "trust-admin@example.test",
+      password: "StrongPassword123", role: "admin"
+    });
+    const login = await request(app).post("/api/v1/auth/login")
+      .send({ email: admin.email, password: "StrongPassword123" }).expect(200);
+    adminToken = login.body.data.accessToken;
+  });
+
+  afterAll(async () => {
+    await mongoose.disconnect();
+    if (replSet) await replSet.stop();
+  });
+
+  it("enforces provider-only submission, admin-only decisions, audit history and credential expiry", async () => {
+    await request(app).get("/api/v1/provider-verification/mine")
+      .set("Authorization", `Bearer ${customerToken}`).expect(403);
+
+    await request(app).put("/api/v1/provider-verification")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({
+        legalName: "Verified Provider Legal Entity",
+        businessName: "North Star Repairs",
+        businessType: "sole_proprietorship",
+        serviceRegion: "Uttar Dinajpur, West Bengal",
+        credentials: [{
+          type: "trade_license",
+          issuingAuthority: "Local Municipal Authority",
+          referenceCode: "PUBLIC-REGISTRY-REF-42",
+          expiresAt: new Date(Date.now() + 180 * 86400000).toISOString()
+        }]
+      }).expect(201);
+
+    const mine = await request(app).get("/api/v1/provider-verification/mine")
+      .set("Authorization", `Bearer ${providerToken}`).expect(200);
+    expect(mine.body.data.status).toBe("pending");
+    expect(mine.body.data.isVerified).toBe(false);
+
+    await request(app).put("/api/v1/provider-verification")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({
+        legalName: "Verified Provider Legal Entity",
+        businessType: "individual",
+        serviceRegion: "Uttar Dinajpur",
+        credentials: [{ type: "other", issuingAuthority: "Authority" }]
+      }).expect(409);
+
+    const queue = await request(app).get("/api/v1/admin/provider-verifications?status=pending")
+      .set("Authorization", `Bearer ${adminToken}`).expect(200);
+    expect(queue.body.data.verifications).toHaveLength(1);
+    const verificationId = queue.body.data.verifications[0]._id;
+
+    await request(app).patch(`/api/v1/admin/provider-verifications/${verificationId}/review`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ decision: "approve", validUntil: new Date(Date.now() + 365 * 86400000).toISOString() })
+      .expect(403);
+
+    await request(app).patch(`/api/v1/admin/provider-verifications/${verificationId}/review`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ decision: "approve" }).expect(400);
+
+    const validUntil = new Date(Date.now() + 365 * 86400000);
+    await request(app).patch(`/api/v1/admin/provider-verifications/${verificationId}/review`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ decision: "approve", note: "Registry details checked.", validUntil: validUntil.toISOString() })
+      .expect(200);
+
+    const updatedUser = await User.findOne({ email: "verified-provider@example.test" }).lean();
+    expect(updatedUser.providerVerificationStatus).toBe("approved");
+    expect(updatedUser.providerVerificationExpiresAt).toBeTruthy();
+
+    const approvedMine = await request(app).get("/api/v1/provider-verification/mine")
+      .set("Authorization", `Bearer ${providerToken}`).expect(200);
+    expect(approvedMine.body.data.isVerified).toBe(true);
+    expect(approvedMine.body.data.verification.effectiveStatus).toBe("approved");
+
+    await request(app).patch(`/api/v1/admin/provider-verifications/${verificationId}/review`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ decision: "reject", note: "Duplicate review attempt." }).expect(409);
+
+    const audit = await request(app).get("/api/v1/admin/audit-logs")
+      .set("Authorization", `Bearer ${adminToken}`).expect(200);
+    expect(audit.body.data.logs.some((entry) => entry.action === "provider.verification_approved")).toBe(true);
+  });
+});
