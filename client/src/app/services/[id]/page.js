@@ -17,6 +17,31 @@ function localDateValue(date) {
   return `${year}-${month}-${day}`;
 }
 
+const BOOKING_IDEMPOTENCY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+function getBookingIntentKey(serviceId, startAt) {
+  const storageKey = `booking-idempotency:${serviceId}:${startAt}`;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+    if (typeof saved?.key === "string"
+      && Number.isFinite(saved.createdAt)
+      && Date.now() - saved.createdAt < BOOKING_IDEMPOTENCY_RETENTION_MS) {
+      return { key: saved.key, storageKey };
+    }
+  } catch {
+    // Storage can be unavailable in restricted browser contexts; the in-memory
+    // key below still protects retries while this page remains mounted.
+  }
+
+  const key = crypto.randomUUID();
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify({ key, createdAt: Date.now() }));
+  } catch {
+    // Continue with the in-memory key when session storage is unavailable.
+  }
+  return { key, storageKey };
+}
+
 function validStartSlots(slots, durationMinutes) {
   const byStart = new Map(slots.map((slot) => [new Date(slot.startAt).getTime(), slot]));
   const required = durationMinutes / 15;
@@ -81,13 +106,21 @@ export default function ServiceDetailsPage() {
     setBooking(true);
     setError("");
     try {
-      if (!bookingIntentKey.current) bookingIntentKey.current = crypto.randomUUID();
+      const intent = `${service._id}:${selectedStart}`;
+      if (!bookingIntentKey.current || bookingIntentKey.current.intent !== intent) {
+        bookingIntentKey.current = { intent, ...getBookingIntentKey(service._id, selectedStart) };
+      }
       await apiRequest("/bookings", {
         method: "POST",
         token: accessToken,
-        headers: { "Idempotency-Key": bookingIntentKey.current },
+        headers: { "Idempotency-Key": bookingIntentKey.current.key },
         body: JSON.stringify({ serviceId: service._id, startAt: selectedStart })
       });
+      try {
+        sessionStorage.removeItem(bookingIntentKey.current.storageKey);
+      } catch {
+        // The seven-day storage expiry is the fallback cleanup mechanism.
+      }
       bookingIntentKey.current = null;
       router.push("/account/bookings");
     } catch (requestError) {
