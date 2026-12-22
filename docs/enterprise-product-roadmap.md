@@ -64,7 +64,7 @@ The latest verified GitHub Actions run should be treated as evidence only for th
    - In-app notification center with read state and preferences.
    - Email/SMS/push notifications through queued, retryable delivery with delivery status.
    - Booking reminders, arrival notifications, and customer/provider message thread scoped to a booking.
-   - Templates, localization, quiet hours, opt-outs, and abuse/report controls.
+   - In-app live booking pop-up preference is implemented per account; durable inbox history remains available when pop-ups are disabled. Remaining work: email/SMS/push templates, localization, quiet hours, channel-specific opt-outs, and abuse/report controls.
 
 7. **Booking lifecycle improvements**
    - Customer rescheduling with atomic release-and-reserve semantics and a 12-hour cutoff is implemented on `main`; approval rechecks availability inside a MongoDB transaction. Remaining work: configurable policies, customer/provider messaging, and calendar integration.
