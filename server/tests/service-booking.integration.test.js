@@ -207,4 +207,110 @@ describe("Service Booking API integration", () => {
         expect(response.body.data.stats.totalReviews).toBe(1);
       });
   });
+
+  it("releases slots on cancellation and rejection and protects provider location access", async () => {
+    const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
+    const slotMs = 15 * 60 * 1000;
+    const firstStart = new Date(Math.ceil((Date.now() + 2 * 60 * 60 * 1000) / slotMs) * slotMs);
+    const windows = [0, 60, 120].map((offset) => ({
+      startAt: new Date(firstStart.getTime() + offset * 60 * 1000),
+      endAt: new Date(firstStart.getTime() + (offset + 30) * 60 * 1000)
+    }));
+
+    for (const window of windows) {
+      await request(app)
+        .post("/api/v1/availability")
+        .set("Authorization", `Bearer ${providerToken}`)
+        .send({ serviceId, startAt: window.startAt.toISOString(), endAt: window.endAt.toISOString() })
+        .expect(201);
+    }
+
+    const createBooking = async (startAt) => request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ serviceId, startAt: startAt.toISOString() })
+      .expect(201);
+
+    const cancelledBooking = (await createBooking(windows[0].startAt)).body.data.booking;
+    await request(app)
+      .patch(`/api/v1/bookings/${cancelledBooking._id}/status`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ status: "cancelled", note: "Customer changed plans." })
+      .expect(200);
+
+    const cancelledSlots = await AvailabilitySlot.find({ _id: { $in: cancelledBooking.slotIds } }).lean();
+    expect(cancelledSlots).toHaveLength(2);
+    expect(cancelledSlots.every((slot) => slot.status === "available" && slot.booking === null)).toBe(true);
+
+    const rejectedBooking = (await createBooking(windows[1].startAt)).body.data.booking;
+    await request(app)
+      .patch(`/api/v1/bookings/${rejectedBooking._id}/status`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({ status: "rejected", note: "Provider unavailable." })
+      .expect(200);
+
+    const rejectedSlots = await AvailabilitySlot.find({ _id: { $in: rejectedBooking.slotIds } }).lean();
+    expect(rejectedSlots).toHaveLength(2);
+    expect(rejectedSlots.every((slot) => slot.status === "available" && slot.booking === null)).toBe(true);
+
+    const trackingBooking = (await createBooking(windows[2].startAt)).body.data.booking;
+    await request(app)
+      .patch(`/api/v1/bookings/${trackingBooking._id}/status`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({ status: "confirmed" })
+      .expect(200);
+    await request(app)
+      .patch(`/api/v1/bookings/${trackingBooking._id}/status`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({ status: "on_the_way" })
+      .expect(200);
+
+    const locationPayload = { latitude: 25.1234, longitude: 88.1234, accuracy: 12 };
+    await request(app)
+      .put(`/api/v1/bookings/${trackingBooking._id}/location`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send(locationPayload)
+      .expect(200);
+
+    await request(app)
+      .get(`/api/v1/bookings/${trackingBooking._id}/location`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(200)
+      .then((response) => {
+        expect(response.body.data.location.latitude).toBe(locationPayload.latitude);
+        expect(response.body.data.location.longitude).toBe(locationPayload.longitude);
+      });
+
+    const otherCustomer = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ name: "Other Customer", email: "other-customer@example.test", password: "StrongPassword123" })
+      .expect(201);
+    await request(app)
+      .get(`/api/v1/bookings/${trackingBooking._id}/location`)
+      .set("Authorization", `Bearer ${otherCustomer.body.data.accessToken}`)
+      .expect(404);
+
+    for (let index = 1; index < 12; index += 1) {
+      await request(app)
+        .put(`/api/v1/bookings/${trackingBooking._id}/location`)
+        .set("Authorization", `Bearer ${providerToken}`)
+        .send({ ...locationPayload, latitude: locationPayload.latitude + index / 10000 })
+        .expect(200);
+    }
+    await request(app)
+      .put(`/api/v1/bookings/${trackingBooking._id}/location`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send(locationPayload)
+      .expect(429);
+
+    await request(app)
+      .delete(`/api/v1/bookings/${trackingBooking._id}/location`)
+      .set("Authorization", `Bearer ${providerToken}`)
+      .expect(200);
+    await request(app)
+      .get(`/api/v1/bookings/${trackingBooking._id}/location`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .expect(404);
+  });
+
 });
