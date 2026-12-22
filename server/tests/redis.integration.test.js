@@ -191,7 +191,7 @@ redisDescribe("Redis distributed reliability integration", () => {
     });
 
     const delivered = waitForEvent(client, "booking:status_updated", 10000);
-    const replayed = await queueModule.replayDeadLetterOutboxEvent(event._id);
+    const replayed = await queueModule.replayDeadLetterOutboxEvent(event._id, customer._id);
     expect(replayed.status).toBe("pending");
 
     const [payload] = await delivered;
