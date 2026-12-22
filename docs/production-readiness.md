@@ -83,6 +83,7 @@ Redis/BullMQ reliability, health probes, request logging, payment integration, a
 - [ ] Configure Actions secrets `STAGING_API_URL` and `STAGING_CLIENT_URL`, then manually run `.github/workflows/staging-smoke.yml`.
 - [ ] Provision Atlas backup/PITR policy and complete a restore drill using `server/scripts/backup-restore-drill.sh` against a separate disposable target. Record actual RPO/RTO and verify restored application reads.
 - [ ] Configure a log/metrics/alerting provider and route test alerts to an on-call recipient. Structured request logs and readiness probes alone do not constitute full monitoring.
+- [ ] Set a unique METRICS_TOKEN, scrape /api/v1/health/metrics over HTTPS, and verify per-instance request rate, 5xx ratio, latency, in-flight requests, and process memory dashboards. See [observability and alerting](observability.md).
 - [ ] Configure Razorpay Test Mode credentials (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) in staging only.
 - [ ] Configure the Razorpay Test Mode webhook at `/api/v1/payments/webhook` for `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, and `refund.processed`.
 - [ ] Run a real test checkout and verify the matching order/payment in the Razorpay Test Dashboard.

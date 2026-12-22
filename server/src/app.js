@@ -4,6 +4,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import { requestContext } from "./middlewares/request-context.js";
+import { metricsMiddleware } from "./observability/metrics.js";
 import healthRoutes from "./routes/health.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
@@ -21,6 +22,7 @@ import { errorHandler } from "./middlewares/errorHandler.js";
 const app = express();
 
 app.use(requestContext);
+app.use(metricsMiddleware);
 app.use(helmet());
 app.use(cors({
   origin: process.env.CLIENT_URL || "http://localhost:3000",
