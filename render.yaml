@@ -29,7 +29,7 @@ services:
     region: singapore
     plan: free
     branch: main
-    buildCommand: npm install && npm run build --workspace=client
+    buildCommand: npm install --include=dev && npm run build --workspace=client
     startCommand: npm run start --workspace=client
     autoDeployTrigger: checksPass
     envVars:
