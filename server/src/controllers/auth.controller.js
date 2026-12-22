@@ -200,6 +200,11 @@ export const confirmAdminMfaEnrollment = asyncHandler(async (req, res) => {
           targetId: user._id,
           metadata: { method: "totp" }
         }], { session });
+        await RefreshSession.updateMany(
+          { user: user._id, revokedAt: null },
+          { $set: { revokedAt: now } },
+          { session }
+        );
       }
     });
   } finally {
@@ -209,10 +214,6 @@ export const confirmAdminMfaEnrollment = asyncHandler(async (req, res) => {
     return res.status(409).json({ success: false, message: "MFA enrollment changed; start again." });
   }
 
-  await RefreshSession.updateMany(
-    { user: user._id, revokedAt: null },
-    { $set: { revokedAt: now } }
-  );
   clearRefreshCookie(res);
   return res.status(200).json({
     success: true,
