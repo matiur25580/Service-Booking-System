@@ -390,11 +390,14 @@ describe("Service Booking API integration", () => {
     const booking = await createConfirmedBooking(starts[0]);
     const originalSlots = await AvailabilitySlot.find({ _id: { $in: booking.slotIds } }).lean();
 
-    const requested = await request(app)
+    const requestedResponse = await request(app)
       .post(`/api/v1/bookings/${booking._id}/reschedule`)
       .set("Authorization", `Bearer ${customerToken}`)
-      .send({ startAt: starts[1].toISOString(), reason: "Customer appointment conflict." })
-      .expect(201);
+      .send({ startAt: starts[1].toISOString(), reason: "Customer appointment conflict." });
+    if (requestedResponse.status !== 201) {
+      throw new Error("Reschedule request failed: " + JSON.stringify(requestedResponse.body));
+    }
+    const requested = requestedResponse;
     expect(requested.body.data.booking.rescheduleRequest.status).toBe("pending");
 
     const slotsBeforeApproval = await AvailabilitySlot.find({
