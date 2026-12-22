@@ -34,7 +34,8 @@ export default function AccountPage() {
         </div>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/account/bookings" className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700">My bookings</Link>
-          {user.role === "admin" && <Link href="/admin" className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700">Admin dashboard</Link>}
+          {user.role === "provider" && <Link href="/provider" className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700">Provider workspace</Link>}
+          {user.role === "admin" && <Link href="/admin" className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700">Admin dashboard</Link>
           {user.role === "customer" && <Link href="/services" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Browse services</Link>}
           <Link href="/" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back to home</Link>
           <button onClick={signOut} className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700">Sign out</button>
