@@ -83,6 +83,11 @@ The `feat/enterprise-hardening-phase-2` candidate adds the following code and op
 - [ ] Configure Actions secrets `STAGING_API_URL` and `STAGING_CLIENT_URL`, then manually run `.github/workflows/staging-smoke.yml`.
 - [ ] Provision Atlas backup/PITR policy and complete a restore drill using `server/scripts/backup-restore-drill.sh` against a separate disposable target. Record actual RPO/RTO and verify restored application reads.
 - [ ] Configure a log/metrics/alerting provider and route test alerts to an on-call recipient. Structured request logs and readiness probes alone do not constitute full monitoring.
-- [ ] Approve the payment/refund business rules and provider account before implementing the gateway. The current [payment integration design](payment-integration.md) is a specification only; payment capture, webhook processing, ledger, refunds, and payouts are not implemented.
+- [ ] Configure Razorpay Test Mode credentials (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) in staging only.
+- [ ] Configure the Razorpay Test Mode webhook at `/api/v1/payments/webhook` for `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, and `refund.processed`.
+- [ ] Run a real test checkout and verify the matching order/payment in the Razorpay Test Dashboard.
+- [ ] Verify full refunds on customer cancellation and provider rejection, including duplicate webhook deliveries, pending refunds, failed refund retry, and late capture after cancellation.
+- [ ] Complete staging payment integration tests and verify gateway amount/currency against stored booking values before considering live mode.
+- [ ] Review the [Razorpay payment integration guide](payment-integration.md). Payment order creation, Checkout verification, signed webhook handling, and full-refund initiation are implemented on this candidate branch; actual sandbox transaction/webhook verification remains pending. Provider payouts and split settlements are intentionally not implemented.
 
 See [operations runbook](operations-runbook.md) for health probes, log hygiene, alert thresholds, staging verification, and backup/restore operations.
