@@ -205,3 +205,8 @@ STAGING_API_URL=https://your-api-host.example STAGING_CLIENT_URL=https://your-fr
 ```
 
 This command performs read-only HTTP checks and does not create test accounts or bookings. It requires the API and frontend staging origins to be supplied explicitly.
+
+
+## Render staging deployment
+
+A Render Blueprint is provided in `render.yaml` for separate staging API and Next.js services. Before deploying, configure a staging MongoDB Atlas replica-set URI and the exact frontend/API HTTPS origins in the Render Dashboard. Follow [the Render staging deployment guide](docs/render-staging-deployment.md); do not commit environment secrets.
