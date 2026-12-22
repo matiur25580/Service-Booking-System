@@ -14,9 +14,22 @@ export const errorHandler = (error, req, res, next) => {
     message = "Internal server error";
   }
 
+  if (statusCode >= 500) {
+    console.error(JSON.stringify({
+      level: "error",
+      event: "http.error",
+      requestId: req.id,
+      method: req.method,
+      route: req.route?.path ? (req.baseUrl || "") + req.route.path : "unmatched",
+      statusCode,
+      errorName: error.name || "Error"
+    }));
+  }
+
   res.status(statusCode).json({
     success: false,
     message,
+    requestId: req.id,
     ...(process.env.NODE_ENV === "development" && { stack: error.stack })
   });
 };
