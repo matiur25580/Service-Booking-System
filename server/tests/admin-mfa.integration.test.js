@@ -16,6 +16,7 @@ describe("Mandatory administrator MFA and recovery codes", () => {
   beforeAll(async () => {
     process.env.NODE_ENV = "test";
     process.env.CLIENT_URL = "http://localhost:3000";
+    process.env.AUTH_RATE_LIMIT_TEST_NAMESPACE = "admin-mfa-integration";
     process.env.JWT_ACCESS_SECRET = "admin-mfa-integration-secret-with-sufficient-entropy";
     process.env.ADMIN_MFA_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
