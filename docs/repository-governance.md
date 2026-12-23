@@ -26,7 +26,7 @@ Do not enable a required check until its exact check name has appeared on a succ
 
 ## Dependency security
 
-The CI workflow runs an npm audit gate and fails on high- or critical-severity advisories in the resolved dependency tree. See [dependency security checks](dependency-security.md) for triage and limitations. The repository currently has no committed npm lockfile, so the audit is not a reproducible lockfile-pinned dependency check.
+The CI workflow installs the committed root npm lockfile with `npm ci` and runs an npm audit gate that fails on high- or critical-severity advisories. See [dependency security checks](dependency-security.md) for reproducible-install guidance, triage, and limitations.
 
 ## Pull-request evidence
 
