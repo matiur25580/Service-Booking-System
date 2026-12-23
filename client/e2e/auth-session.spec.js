@@ -49,7 +49,7 @@ async function signIn(page) {
   await page.getByLabel("Email address").fill("user@example.test");
   await page.getByLabel("Password").fill("StrongPassword123");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\\/account$/);
+  await expect(page).toHaveURL(new RegExp("/account$"));
 }
 
 test("retries a protected request once after refreshing an expired access token", async ({ page }) => {
