@@ -208,7 +208,7 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
             error.statusCode = 503;
             throw error;
           }
-          await Payment.updateOne(
+          const update = await Payment.updateOne(
             {
               _id: payment._id,
               razorpayPaymentId: refund.payment_id,
@@ -224,6 +224,11 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
               }
             }
           );
+          if (update.matchedCount !== 1) {
+            const error = new Error("Refund does not match an active refund attempt.");
+            error.statusCode = 503;
+            throw error;
+          }
         }
       }
     }
