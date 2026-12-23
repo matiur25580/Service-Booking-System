@@ -1,4 +1,6 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const REFRESH_LOCK_NAME = "service-booking-auth-refresh";
+const SESSION_CHANNEL_NAME = "service-booking-auth-session";
 
 const NO_REFRESH_PATHS = new Set([
   "/auth/login",
@@ -10,11 +12,26 @@ const NO_REFRESH_PATHS = new Set([
 
 let currentSession = null;
 let refreshPromise = null;
+let sessionChannel = null;
 const sessionListeners = new Set();
+
+function publishSession(session) {
+  if (typeof BroadcastChannel === "undefined") return;
+  if (!sessionChannel) {
+    sessionChannel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    sessionChannel.onmessage = ({ data }) => {
+      if (data?.type !== "session") return;
+      currentSession = data.session?.accessToken && data.session?.user ? data.session : null;
+      sessionListeners.forEach((listener) => listener(currentSession));
+    };
+  }
+  sessionChannel.postMessage({ type: "session", session });
+}
 
 export function setApiSession(session) {
   currentSession = session?.accessToken && session?.user ? session : null;
   sessionListeners.forEach((listener) => listener(currentSession));
+  publishSession(currentSession);
 }
 
 export function subscribeToApiSession(listener) {
@@ -23,37 +40,52 @@ export function subscribeToApiSession(listener) {
   return () => sessionListeners.delete(listener);
 }
 
-// All callers in this browser tab share one refresh request. This prevents a
-// burst of simultaneous 401 responses from rotating the same HttpOnly cookie.
-export function refreshAccessSession() {
-  if (!refreshPromise) {
-    refreshPromise = (async () => {
-      try {
-        const response = await fetch(`${API_URL}/api/v1/auth/refresh`, {
-          method: "POST",
-          credentials: "include"
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.data?.accessToken || !payload.data?.user) {
-          setApiSession(null);
-          return null;
-        }
-        setApiSession(payload.data);
-        return payload.data;
-      } catch {
-        setApiSession(null);
-        return null;
-      }
-    })().finally(() => {
-      refreshPromise = null;
-    });
+async function performRefresh(observedToken) {
+  // Another tab may have refreshed while this tab was waiting for the lock.
+  if (currentSession?.accessToken && currentSession.accessToken !== observedToken) {
+    return currentSession;
   }
+
+  try {
+    const response = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+      method: "POST",
+      credentials: "include"
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.data?.accessToken || !payload.data?.user) {
+      setApiSession(null);
+      return null;
+    }
+    setApiSession(payload.data);
+    return payload.data;
+  } catch {
+    setApiSession(null);
+    return null;
+  }
+}
+
+// Refreshes are single-flight within a tab and coordinated across tabs with
+// the Web Locks API. BroadcastChannel shares the newly issued short-lived
+// access token so waiting tabs do not rotate the same HttpOnly cookie again.
+export function refreshAccessSession() {
+  if (refreshPromise) return refreshPromise;
+
+  const observedToken = currentSession?.accessToken || null;
+  const refresh = () => {
+    if (typeof navigator !== "undefined" && navigator.locks?.request) {
+      return navigator.locks.request(REFRESH_LOCK_NAME, () => performRefresh(observedToken));
+    }
+    return performRefresh(observedToken);
+  };
+
+  refreshPromise = refresh().finally(() => {
+    refreshPromise = null;
+  });
   return refreshPromise;
 }
 
 export async function apiRequest(path, { token, headers, ...options } = {}) {
-  const isPublicAuthRequest = NO_REFRESH_PATHS.has(path);
-  const requestToken = isPublicAuthRequest ? null : (currentSession?.accessToken || token);
+  const requestToken = NO_REFRESH_PATHS.has(path) ? null : (currentSession?.accessToken || token);
 
   const send = (accessToken) => fetch(`${API_URL}/api/v1${path}`, {
     ...options,
