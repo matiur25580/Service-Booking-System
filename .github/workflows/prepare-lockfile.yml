@@ -1,11 +1,7 @@
 name: Prepare npm lockfile
 
 on:
-  # Automatically create the lockfile on the dedicated security PR branch.
-  # Keep workflow_dispatch for an explicit maintainer-triggered regeneration.
-  push:
-    branches:
-      - feat/dependency-security-review
+  # Keep this workflow manually triggered for intentional lockfile regeneration.
   workflow_dispatch:
 
 permissions:
