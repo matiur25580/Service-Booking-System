@@ -5,6 +5,7 @@ import RazorpayWebhookEvent from "../models/RazorpayWebhookEvent.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { getRazorpayKeyId, razorpayRequest } from "../config/razorpay.js";
 import { verifyPaymentSignature, verifyWebhookSignature } from "../utils/razorpay-signatures.js";
+import { getRefundIntegrityError } from "../utils/payment-integrity.js";
 import {
   createBookingPaymentOrder,
   initiateFullRefundForBooking,
@@ -201,12 +202,23 @@ export const receiveRazorpayWebhook = asyncHandler(async (req, res) => {
       if (refund?.id) {
         const payment = await Payment.findOne({ razorpayPaymentId: refund.payment_id });
         if (payment) {
+          const integrityError = getRefundIntegrityError({ refund, payment });
+          if (integrityError) {
+            const error = new Error(integrityError);
+            error.statusCode = 503;
+            throw error;
+          }
           await Payment.updateOne(
-            { _id: payment._id, status: { $ne: "refunded" } },
+            {
+              _id: payment._id,
+              razorpayPaymentId: refund.payment_id,
+              status: { $in: ["refund_pending", "refunded"] },
+              $or: [{ refundId: null }, { refundId: refund.id }, { refundStatus: "failed" }]
+            },
             {
               $set: {
                 refundId: refund.id,
-                refundStatus: refund.status === "processed" ? "processed" : refund.status === "failed" ? "failed" : "pending",
+                refundStatus: refund.status,
                 status: refund.status === "processed" ? "refunded" : "refund_pending",
                 ...(refund.status === "processed" ? { refundedAt: new Date() } : {})
               }
