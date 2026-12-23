@@ -134,6 +134,33 @@ describe("Socket.IO authenticated integration", () => {
     await expectConnectionRejected(staleToken);
   });
 
+  it("rejects and disconnects sockets when their refresh session family is revoked", async () => {
+    const { randomUUID } = await import("node:crypto");
+    const { createAccessToken, createRefreshToken, hashRefreshToken } = await import("../src/utils/tokens.js");
+    const RefreshSession = (await import("../src/models/RefreshSession.js")).default;
+    const familyId = randomUUID();
+    const refreshToken = createRefreshToken();
+    const session = await RefreshSession.create({
+      user: customer._id,
+      familyId,
+      tokenHash: hashRefreshToken(refreshToken),
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+    });
+    const familyToken = createAccessToken(customer, familyId);
+
+    const connected = connectClient(familyToken);
+    await waitForEvent(connected, "connect");
+
+    await RefreshSession.updateOne(
+      { _id: session._id },
+      { $set: { revokedAt: new Date() } }
+    );
+    await waitForEvent(connected, "disconnect", 20000);
+    expect(connected.connected).toBe(false);
+
+    await expectConnectionRejected(familyToken);
+  });
+
   it("disconnects an authenticated socket when its access token expires", async () => {
     const shortLivedToken = jwt.sign(
       { sub: provider._id.toString(), role: "provider" },
