@@ -38,7 +38,7 @@ export const createProviderDocumentUploadForm = ({ objectKey, contentType, maxBy
   const action = new URL(config.endpoint.origin); action.pathname = `${prefix}/${encode(config.bucket)}`;
   const credential = `${config.accessKeyId}/${scope}`, expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
   const conditions = [
-    { bucket: config.bucket }, ["starts-with", "$key", objectKey.slice(0, objectKey.lastIndexOf("/") + 1)],
+    { bucket: config.bucket }, { key: objectKey },
     { "Content-Type": contentType }, ["content-length-range", 1, maxBytes],
     { "x-amz-algorithm": "AWS4-HMAC-SHA256" }, { "x-amz-credential": credential }, { "x-amz-date": amzDate }
   ];
