@@ -1,5 +1,6 @@
 import { verifyAccessToken } from "../utils/tokens.js";
 import User from "../models/User.js";
+import RefreshSession from "../models/RefreshSession.js";
 
 export const authenticate = async (req, res, next) => {
   try {
@@ -10,9 +11,19 @@ export const authenticate = async (req, res, next) => {
 
     const token = authorization.slice(7);
     const payload = verifyAccessToken(token);
-    const user = await User.findById(payload.sub).select("_id name email role isActive authVersion adminMfaEnabledAt providerVerificationStatus providerVerificationExpiresAt notificationPreferences");
+    const [user, activeSession] = await Promise.all([
+      User.findById(payload.sub).select("_id name email role isActive authVersion adminMfaEnabledAt providerVerificationStatus providerVerificationExpiresAt notificationPreferences"),
+      payload.sessionFamilyId
+        ? RefreshSession.exists({
+          user: payload.sub,
+          familyId: payload.sessionFamilyId,
+          revokedAt: null,
+          expiresAt: { $gt: new Date() }
+        })
+        : Promise.resolve(true)
+    ]);
 
-    if (!user || !user.isActive || user.role !== payload.role || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
+    if (!user || !user.isActive || !activeSession || user.role !== payload.role || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
       return res.status(401).json({ success: false, message: "Invalid or inactive account." });
     }
 
