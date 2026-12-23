@@ -54,7 +54,10 @@ jobs:
           const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           const advisories = new Map();
           for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
-            for (const advisory of item via ?? []) advisories.set(advisory.url ?? advisory.title, { name, severity: advisory.severity, title: advisory.title, range: advisory.range, url: advisory.url });
+            for (const advisory of item.via ?? []) {
+              if (typeof advisory === "string") continue;
+              advisories.set(advisory.url ?? advisory.title, { name, severity: advisory.severity, title: advisory.title, range: advisory.range, url: advisory.url });
+            }
           }
           console.log("npm audit summary:", JSON.stringify(report.metadata?.vulnerabilities ?? {}, null, 2));
           for (const advisory of advisories.values()) console.log(JSON.stringify(advisory));
