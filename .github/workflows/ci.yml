@@ -84,12 +84,53 @@ jobs:
           NODE
           exit "$audit_status"
 
-      - name: Upload npm audit JSON report
+      - name: Preview compatible dependency remediation without changing files
+        if: always()
+        shell: bash
+        run: |
+          plan_status=0
+          npm audit fix --dry-run --json > "$RUNNER_TEMP/npm-audit-fix-plan.json" || plan_status=$?
+          printf '%s\n' "$plan_status" > "$RUNNER_TEMP/npm-audit-fix-plan-status.txt"
+          node - "$RUNNER_TEMP/npm-audit-fix-plan.json" "$RUNNER_TEMP/npm-audit-fix-plan-status.txt" <<'NODE'
+          const fs = require("node:fs");
+          const reportPath = process.argv[2];
+          const statusPath = process.argv[3];
+          const raw = fs.readFileSync(reportPath, "utf8");
+          let report;
+          try {
+            report = JSON.parse(raw);
+          } catch {
+            console.log("npm audit fix dry-run did not return JSON; see the uploaded raw report.");
+            process.exit(0);
+          }
+          const summary = {
+            commandExitCode: Number(fs.readFileSync(statusPath, "utf8").trim()),
+            added: report.added,
+            removed: report.removed,
+            changed: report.changed,
+            audited: report.audited,
+            vulnerabilities: report.audit?.metadata?.vulnerabilities ?? report.metadata?.vulnerabilities
+          };
+          console.log("npm audit fix dry-run plan:", JSON.stringify(summary, null, 2));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+            "## npm audit fix dry-run (no files changed)",
+            "",
+            "```json",
+            JSON.stringify(summary, null, 2),
+            "```",
+            ""
+          ].join("\n"));
+          NODE
+
+      - name: Upload npm audit reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: npm-audit-report
-          path: ${{ runner.temp }}/npm-audit.json
+          path: |
+            ${{ runner.temp }}/npm-audit.json
+            ${{ runner.temp }}/npm-audit-fix-plan.json
+            ${{ runner.temp }}/npm-audit-fix-plan-status.txt
           if-no-files-found: warn
           retention-days: 14
 
