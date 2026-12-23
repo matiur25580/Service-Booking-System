@@ -22,16 +22,30 @@ export const loginSchema = z.object({
   query: z.object({})
 });
 
-export const adminMfaEnrollmentSchema = z.object({
+export const adminMfaLoginSchema = z.object({
   body: z.object({
+    challengeToken: z.string().min(20).max(4096),
+    code: z.string().regex(/^\d{6}$/).optional(),
+    recoveryCode: z.string().min(8).max(32).optional()
+  }).refine((body) => Boolean(body.code) !== Boolean(body.recoveryCode), {
+    message: "Provide exactly one authenticator code or recovery code."
+  }),
+  params: z.object({}),
+  query: z.object({})
+});
+
+export const adminMfaSetupSchema = z.object({
+  body: z.object({
+    challengeToken: z.string().min(20).max(4096),
     password: z.string().min(1).max(72)
   }),
   params: z.object({}),
   query: z.object({})
 });
 
-export const adminMfaConfirmationSchema = z.object({
+export const adminMfaSetupConfirmationSchema = z.object({
   body: z.object({
+    challengeToken: z.string().min(20).max(4096),
     password: z.string().min(1).max(72),
     code: z.string().regex(/^\d{6}$/)
   }),
@@ -39,9 +53,9 @@ export const adminMfaConfirmationSchema = z.object({
   query: z.object({})
 });
 
-export const adminMfaLoginSchema = z.object({
+export const adminMfaRecoveryRotationSchema = z.object({
   body: z.object({
-    challengeToken: z.string().min(20).max(4096),
+    password: z.string().min(1).max(72),
     code: z.string().regex(/^\d{6}$/)
   }),
   params: z.object({}),

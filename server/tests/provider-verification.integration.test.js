@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import request from "supertest";
+import { getAdminTotpCode } from "../src/utils/admin-mfa.js";
 
 describe("Provider verification API integration", () => {
   let replSet;
@@ -13,7 +14,9 @@ describe("Provider verification API integration", () => {
 
   beforeAll(async () => {
     process.env.CLIENT_URL = "http://localhost:3000";
+    process.env.AUTH_RATE_LIMIT_TEST_NAMESPACE = "provider-verification-integration";
     process.env.JWT_ACCESS_SECRET = "provider-verification-integration-secret-long-enough";
+    process.env.ADMIN_MFA_ENCRYPTION_KEY = Buffer.alloc(32, 1).toString("hex");
     replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
     await mongoose.connect(replSet.getUri());
     app = (await import("../src/app.js")).default;
@@ -38,7 +41,18 @@ describe("Provider verification API integration", () => {
     });
     const login = await request(app).post("/api/v1/auth/login")
       .send({ email: admin.email, password: "StrongPassword123" }).expect(200);
-    adminToken = login.body.data.accessToken;
+    expect(login.body.mfaEnrollmentRequired).toBe(true);
+    const setup = await request(app).post("/api/v1/auth/admin/mfa/setup")
+      .send({ challengeToken: login.body.data.challengeToken, password: "StrongPassword123" })
+      .expect(200);
+    const confirmation = await request(app).post("/api/v1/auth/admin/mfa/setup/confirm")
+      .send({
+        challengeToken: login.body.data.challengeToken,
+        password: "StrongPassword123",
+        code: getAdminTotpCode(setup.body.data.secret)
+      }).expect(200);
+    adminToken = confirmation.body.data.accessToken;
+    expect(confirmation.body.data.recoveryCodes).toHaveLength(10);
   });
 
   afterAll(async () => {

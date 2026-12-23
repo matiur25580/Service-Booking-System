@@ -17,17 +17,16 @@ Creates a customer or provider account. Public registration cannot assign the ad
 ### POST /auth/login
 Returns an access token in JSON and sets a refresh token in an HttpOnly cookie for accounts without MFA. Enrolled administrators receive a challenge token and must complete POST /auth/admin/mfa/verify before a session is issued.
 
-### POST /auth/admin/mfa/enroll
-Authenticated administrators only. Body: `{ "password": "current-password" }`. Re-authenticates the administrator, creates a 10-minute pending TOTP enrollment, and returns a one-time manual secret plus an `otpauth://` provisioning URI. Requires `ADMIN_MFA_ENCRYPTION_KEY`.
+### Mandatory administrator MFA
 
-### POST /auth/admin/mfa/confirm
-Authenticated administrators only. Body: `{ "password": "current-password", "code": "123456" }`. Confirms enrollment with a current authenticator code, encrypts the secret at rest, and revokes existing refresh sessions.
+Every administrator login is challenged after password verification. An administrator who has not enrolled receives no access token or refresh cookie and must complete first-login MFA setup before receiving a session. Legacy administrator access tokens are rejected by authentication middleware until MFA is enabled; legacy refresh sessions cannot be used to bypass enrollment.
 
-### POST /auth/admin/mfa/verify
-Completes an administrator password login challenge. Body: `{ "challengeToken": "...", "code": "123456" }`. Challenges expire after five minutes and are single-use. TOTP codes are accepted with a one-step clock-skew window and cannot be reused. Successful verification issues the normal access token and HttpOnly refresh cookie.
-
-Only administrator accounts that have completed enrollment are challenged at login; mandatory enrollment for every production administrator is an operational rollout gate. Recovery codes and self-service device reset are not currently implemented.
-
+- `POST /auth/admin/mfa/setup` — first-login enrollment. Body: `{ "challengeToken": "...", "password": "current-password" }`. Revalidates the short-lived five-minute password challenge and current password, creates a 10-minute pending TOTP enrollment, and returns a one-time manual secret plus an `otpauth://` provisioning URI. Requires `ADMIN_MFA_ENCRYPTION_KEY`.
+- `POST /auth/admin/mfa/setup/confirm` — confirms first-login enrollment. Body: `{ "challengeToken": "...", "password": "current-password", "code": "123456" }`. On success, enables encrypted TOTP, invalidates prior sessions, creates a new session, and returns ten one-time recovery codes. Save the codes immediately; they are never retrievable in plaintext again.
+- `POST /auth/admin/mfa/verify` — completes a returning administrator's password login challenge. Body accepts exactly one of `{ "challengeToken": "...", "code": "123456" }` or `{ "challengeToken": "...", "recoveryCode": "ABCD-EF01-2345-6789-ABCD-EF01" }`. Challenges expire after five minutes and are single-use. TOTP codes use a one-step clock-skew window and cannot be reused; each recovery code is single-use and stored only as a SHA-256 hash.
+- `POST /auth/admin/mfa/recovery-codes/rotate` — authenticated administrator only. Body: `{ "password": "current-password", "code": "123456" }`. Re-authenticates with password and a fresh TOTP code, replaces all recovery-code hashes, invalidates every previous recovery code, and returns ten new one-time codes.
+Recovery-code use and rotation are written to the administrator audit trail. Recovery codes cannot be viewed or restored by support staff. If an administrator loses both the authenticator and all recovery codes, access requires a separately verified trusted-operator recovery procedure; no self-service MFA reset endpoint is exposed.
+ 
 ### POST /auth/refresh
 Send the refresh cookie with the request. The server revokes the used refresh session and issues a replacement refresh cookie and access token. Clients should serialize refresh attempts to avoid concurrent use of the same token.
 

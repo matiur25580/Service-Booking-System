@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { createHmac } from "node:crypto";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import request from "supertest";
+import { getAdminTotpCode } from "../src/utils/admin-mfa.js";
 
 jest.setTimeout(120000);
 
@@ -18,7 +19,9 @@ describe("Service Booking API integration", () => {
 
   beforeAll(async () => {
     process.env.CLIENT_URL = "http://localhost:3000";
+    process.env.AUTH_RATE_LIMIT_TEST_NAMESPACE = "service-booking-integration";
     process.env.JWT_ACCESS_SECRET = "integration-test-secret-that-is-long-enough-for-hmac";
+    process.env.ADMIN_MFA_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     replSet = await MongoMemoryReplSet.create({
       replSet: { count: 1, storageEngine: "wiredTiger" }
@@ -88,7 +91,25 @@ describe("Service Booking API integration", () => {
       .post("/api/v1/auth/login")
       .send({ email: admin.email, password: "StrongPassword123" })
       .expect(200);
-    adminToken = adminLogin.body.data.accessToken;
+    expect(adminLogin.body.mfaRequired).toBe(true);
+    expect(adminLogin.body.mfaEnrollmentRequired).toBe(true);
+    const setup = await request(app)
+      .post("/api/v1/auth/admin/mfa/setup")
+      .send({
+        challengeToken: adminLogin.body.data.challengeToken,
+        password: "StrongPassword123"
+      })
+      .expect(200);
+    const enrollment = await request(app)
+      .post("/api/v1/auth/admin/mfa/setup/confirm")
+      .send({
+        challengeToken: adminLogin.body.data.challengeToken,
+        password: "StrongPassword123",
+        code: getAdminTotpCode(setup.body.data.secret)
+      })
+      .expect(200);
+    adminToken = enrollment.body.data.accessToken;
+    expect(enrollment.body.data.recoveryCodes).toHaveLength(10);
 
     const category = await Category.create({
       name: "Home Repair",
@@ -133,8 +154,10 @@ describe("Service Booking API integration", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .expect(200)
       .then((response) => {
-        expect(response.body.data.logs).toHaveLength(1);
-        expect(response.body.data.logs[0].action).toBe("service.approved");
+        const moderationLogs = response.body.data.logs.filter((entry) => entry.action === "service.approved");
+        expect(moderationLogs).toHaveLength(1);
+        expect(moderationLogs[0].action).toBe("service.approved");
+        expect(response.body.data.logs.some((entry) => entry.action === "admin.mfa_enabled")).toBe(true);
       });
 
     const slotMs = 15 * 60 * 1000;

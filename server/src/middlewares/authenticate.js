@@ -23,8 +23,8 @@ export const authenticate = async (req, res, next) => {
         : Promise.resolve(true)
     ]);
 
-    if (!user || !user.isActive || !activeSession || user.role !== payload.role || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
-      return res.status(401).json({ success: false, message: "Invalid or inactive account." });
+    if (!user || !user.isActive || !activeSession || user.role !== payload.role || (user.role === "admin" && !user.adminMfaEnabledAt) || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
+      return res.status(401).json({ success: false, message: "Invalid, inactive, or MFA-unenrolled administrator account." });
     }
 
     req.user = user;

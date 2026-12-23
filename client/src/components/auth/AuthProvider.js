@@ -65,13 +65,29 @@ export function AuthProvider({ children }) {
     return { user: result.data.user };
   }, [applySession]);
 
-  const verifyAdminMfa = useCallback(async ({ challengeToken, code }) => {
+  const verifyAdminMfa = useCallback(async ({ challengeToken, code, recoveryCode }) => {
     const result = await apiRequest("/auth/admin/mfa/verify", {
       method: "POST",
-      body: JSON.stringify({ challengeToken, code })
+      body: JSON.stringify({ challengeToken, ...(code ? { code } : {}), ...(recoveryCode ? { recoveryCode } : {}) })
     });
     applySession(result.data);
     return result.data.user;
+  }, [applySession]);
+
+  const beginAdminMfaSetup = useCallback(async ({ challengeToken, password }) => {
+    return apiRequest("/auth/admin/mfa/setup", {
+      method: "POST",
+      body: JSON.stringify({ challengeToken, password })
+    });
+  }, []);
+
+  const completeAdminMfaSetup = useCallback(async ({ challengeToken, password, code }) => {
+    const result = await apiRequest("/auth/admin/mfa/setup/confirm", {
+      method: "POST",
+      body: JSON.stringify({ challengeToken, password, code })
+    });
+    applySession(result.data);
+    return result.data;
   }, [applySession]);
 
   const register = useCallback(async (details) => {
@@ -98,10 +114,12 @@ export function AuthProvider({ children }) {
     isAuthenticated: status === "authenticated",
     login,
     verifyAdminMfa,
+    beginAdminMfaSetup,
+    completeAdminMfaSetup,
     register,
     logout,
     refreshSession
-  }), [user, accessToken, status, login, verifyAdminMfa, register, logout, refreshSession]);
+  }), [user, accessToken, status, login, verifyAdminMfa, beginAdminMfaSetup, completeAdminMfaSetup, register, logout, refreshSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
