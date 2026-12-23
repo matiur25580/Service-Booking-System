@@ -133,5 +133,5 @@ test("first administrator login must enroll MFA and save one-time recovery codes
   await expect(page.getByRole("heading", { name: "Save your administrator recovery codes" })).toBeVisible();
   await expect(page.getByText("A1B2-C3D4-E5F6-0708")).toBeVisible();
   await page.getByRole("button", { name: /I have saved my codes/i }).click();
-  await expect(page).toHaveURL(/\\/account$/);
+  await expect(page).toHaveURL(/\/account$/);
 });
