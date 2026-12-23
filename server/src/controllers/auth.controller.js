@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
 import AdminAuditLog from "../models/AdminAuditLog.js";
 import User from "../models/User.js";
 import RefreshSession from "../models/RefreshSession.js";
@@ -51,15 +52,17 @@ const publicUser = (user) => ({
 
 const issueSession = async (user, req) => {
   const refreshToken = createRefreshToken();
+  const familyId = randomUUID();
   await RefreshSession.create({
     user: user._id,
+    familyId,
     tokenHash: hashRefreshToken(refreshToken),
     expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
     userAgent: req.get("user-agent")?.slice(0, 500),
     ipAddress: req.ip
   });
 
-  return { refreshToken, accessToken: createAccessToken(user) };
+  return { refreshToken, accessToken: createAccessToken(user, familyId) };
 };
 
 export const register = asyncHandler(async (req, res) => {
@@ -274,26 +277,111 @@ export const refresh = asyncHandler(async (req, res) => {
   if (!currentToken) {
     return res.status(401).json({ success: false, message: "Refresh token is missing." });
   }
+
   const now = new Date();
-  const currentSession = await RefreshSession.findOneAndUpdate(
-    { tokenHash: hashRefreshToken(currentToken), revokedAt: null, expiresAt: { $gt: now } },
-    { $set: { revokedAt: now } },
-    { new: false }
-  );
-  if (!currentSession) {
-    clearRefreshCookie(res);
-    return res.status(401).json({ success: false, message: "Refresh token is invalid or expired. Please log in again." });
+  const tokenHash = hashRefreshToken(currentToken);
+  const transaction = await mongoose.startSession();
+  let outcome = null;
+
+  try {
+    await transaction.withTransaction(async () => {
+      outcome = null;
+      const currentSession = await RefreshSession.findOneAndUpdate(
+        { tokenHash, revokedAt: null, expiresAt: { $gt: now } },
+        { $set: { revokedAt: now } },
+        { new: false, session: transaction }
+      );
+
+      if (!currentSession) {
+        const reusedSession = await RefreshSession.findOne({ tokenHash })
+          .session(transaction)
+          .select("user familyId revokedAt expiresAt");
+
+        if (reusedSession?.revokedAt && reusedSession.expiresAt > now) {
+          // New sessions have a family ID. Legacy sessions predate family tracking,
+          // so revoke every active refresh session for that user when replayed.
+          const familyFilter = reusedSession.familyId
+            ? { user: reusedSession.user, familyId: reusedSession.familyId, revokedAt: null }
+            : { user: reusedSession.user, revokedAt: null };
+          await RefreshSession.updateMany(
+            familyFilter,
+            { $set: { revokedAt: now } },
+            { session: transaction }
+          );
+          if (!reusedSession.familyId) {
+            // Legacy access JWTs were not bound to a family, so invalidate
+            // every pre-migration access token for this account as well.
+            await User.updateOne(
+              { _id: reusedSession.user },
+              { $inc: { authVersion: 1 } },
+              { session: transaction }
+            );
+          }
+          outcome = { type: "replay" };
+        } else {
+          outcome = { type: "invalid" };
+        }
+        return;
+      }
+
+      const familyId = currentSession.familyId || `legacy:${currentSession._id.toString()}`;
+      if (!currentSession.familyId) {
+        await RefreshSession.updateOne(
+          { _id: currentSession._id },
+          { $set: { familyId } },
+          { session: transaction }
+        );
+      }
+
+      const user = await User.findById(currentSession.user)
+        .select("_id name email role isActive authVersion adminMfaEnabledAt providerVerificationStatus providerVerificationExpiresAt")
+        .session(transaction);
+
+      if (!user || !user.isActive) {
+        await RefreshSession.updateMany(
+          { user: currentSession.user, familyId, revokedAt: null },
+          { $set: { revokedAt: now } },
+          { session: transaction }
+        );
+        outcome = { type: "unavailable" };
+        return;
+      }
+
+      const refreshToken = createRefreshToken();
+      await RefreshSession.create([{
+        user: user._id,
+        familyId,
+        tokenHash: hashRefreshToken(refreshToken),
+        expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+        userAgent: req.get("user-agent")?.slice(0, 500),
+        ipAddress: req.ip
+      }], { session: transaction });
+
+      outcome = {
+        type: "success",
+        refreshToken,
+        accessToken: createAccessToken(user, familyId),
+        user: publicUser(user)
+      };
+    });
+  } finally {
+    await transaction.endSession();
   }
-  const user = await User.findById(currentSession.user).select("_id name email role isActive authVersion adminMfaEnabledAt providerVerificationStatus providerVerificationExpiresAt");
-  if (!user || !user.isActive) {
+
+  if (outcome?.type !== "success") {
     clearRefreshCookie(res);
-    return res.status(401).json({ success: false, message: "Account is unavailable." });
+    return res.status(401).json({
+      success: false,
+      message: outcome?.type === "unavailable"
+        ? "Account is unavailable."
+        : "Refresh token is invalid, expired, or has already been used. Please log in again."
+    });
   }
-  const { refreshToken, accessToken } = await issueSession(user, req);
-  res.cookie("refreshToken", refreshToken, cookieOptions());
+
+  res.cookie("refreshToken", outcome.refreshToken, cookieOptions());
   return res.status(200).json({
     success: true,
-    data: { user: publicUser(user), accessToken }
+    data: { user: outcome.user, accessToken: outcome.accessToken }
   });
 });
 

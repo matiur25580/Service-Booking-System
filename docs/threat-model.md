@@ -34,7 +34,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 | --- | --- | --- |
 | Credential stuffing or brute force | Account takeover | Login rate limits; verify shared Redis behavior and tune thresholds |
 | Administrator password compromise | Privileged platform takeover | TOTP challenge after password for enrolled admins, encrypted TOTP secret, one-time short-lived challenge, replay prevention; enforce enrollment for all production admins and document recovery |
-| Refresh-token theft or replay | Session takeover | Hashed refresh sessions, rotation, revocation; test replay and concurrent refresh behavior |
+| Refresh-token theft or replay | Session takeover | Hashed refresh tokens, transactional rotation, per-device family IDs, family-wide revocation on replay, access-token binding to an active family, and periodic Socket.IO family checks; test replay, logout, device isolation, and concurrent client refresh behavior |
 | Cross-role or IDOR access | Exposure or mutation of another user's data | Backend role and ownership checks; maintain negative authorization tests for every resource |
 | Concurrent booking race | Double booking or lost availability | Transactional slot reservation and unique indexes; run concurrent conflict and rollback tests |
 | Forged or replayed payment webhook | Incorrect payment/refund state | Raw-body HMAC verification and event ID deduplication; test duplicate, delayed, and out-of-order events |
@@ -60,7 +60,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 
 - Add and maintain negative tests for customer/provider/admin authorization boundaries.
 - Exercise concurrent booking, transaction rollback, cancellation, and reschedule conflict cases.
-- Test refresh rotation, replay, logout, and account deactivation.
+- Test refresh rotation, replay, family-wide revocation, independent-device isolation, logout, and account deactivation; browser requests coordinate refresh within and across tabs using single-flight, Web Locks, and BroadcastChannel.
 - Test invalid webhook signatures, duplicate event IDs, amount mismatch, and out-of-order payment events.
 - Test socket authentication expiry, unauthorized room access, and participant-only delivery.
 - Run dependency review, CodeQL, staging smoke tests, and periodic external security review.
@@ -69,6 +69,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 ## Known gaps
 
 - TOTP MFA is implemented for administrators who enroll; mandatory enrollment for every production admin, backup codes, and self-service recovery remain rollout gaps.
+- A password-change and password-recovery API flow is not currently exposed; when implemented, it must verify the current credential, increment `authVersion`, revoke all refresh-session families, and invalidate outstanding MFA challenges.
 - No independent penetration test or formal security assessment is claimed.
 - GitHub secret scanning, push protection, branch protection, and required reviews must be enabled and verified in repository settings.
 - Centralized security alerting and production incident drills remain operational prerequisites.

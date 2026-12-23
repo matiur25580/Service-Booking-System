@@ -16,6 +16,17 @@ describe("authentication token utilities", () => {
     expect(payload.role).toBe("customer");
   });
 
+  test("binds access tokens to a refresh session family when supplied", () => {
+    const token = createAccessToken(
+      { _id: "507f1f77bcf86cd799439011", role: "customer", authVersion: 2 },
+      "device-family-123"
+    );
+    const payload = verifyAccessToken(token);
+
+    expect(payload.sessionFamilyId).toBe("device-family-123");
+    expect(payload.authVersion).toBe(2);
+  });
+
   test("creates opaque refresh tokens and stores only a one-way hash", () => {
     const first = createRefreshToken();
     const second = createRefreshToken();
