@@ -35,8 +35,6 @@ export const createBookingPaymentOrder = async ({ bookingId, customerId }) => {
   let payment = await Payment.findOne({ booking: booking._id });
 
   if (payment?.razorpayOrderId) {
-    // Razorpay Orders can receive multiple payment attempts. Reuse the same
-    // server-created order instead of generating a second chargeable order.
     return { payment, order: { id: payment.razorpayOrderId, amount: payment.amountPaise, currency: payment.currency } };
   }
   if (payment) {
@@ -89,8 +87,6 @@ export const createBookingPaymentOrder = async ({ bookingId, customerId }) => {
     await payment.save();
     return { payment, order };
   } catch (error) {
-    // A timeout can occur after Razorpay created the order. Do not blindly create a
-    // second order: retain an explicit unknown state for reconciliation by receipt.
     payment.status = "order_creation_unknown";
     payment.lastGatewayError = String(error.message).slice(0, 500);
     await payment.save();
@@ -144,8 +140,6 @@ export const initiateFullRefundForBooking = async (bookingId) => {
   const idempotencyKey = payment.refundIdempotencyKey || randomUUID();
   const receipt = payment.refundReceipt || `rf_${payment._id.toString().slice(-20)}`;
 
-  // Claim a single refund attempt atomically. Concurrent webhook deliveries and
-  // booking-status retries cannot issue parallel refund requests.
   const claimFilter = payment.status === "captured"
     ? { _id: payment._id, status: "captured" }
     : {
@@ -165,7 +159,7 @@ export const initiateFullRefundForBooking = async (bookingId) => {
       refundIdempotencyKey: idempotencyKey,
       refundReceipt: receipt
     }
-  }, { new: true });
+  }, { returnDocument: "after" });
 
   if (!payment) {
     const latest = await Payment.findOne({ booking: booking._id });
@@ -227,4 +221,3 @@ export const reconcileCapturedPayment = async (orderId, paymentEntity) => {
 export const refundBookingPaymentIfEligible = async (bookingId) => (
   initiateFullRefundForBooking(bookingId)
 );
-
