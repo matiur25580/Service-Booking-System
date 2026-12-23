@@ -249,6 +249,108 @@ describe("Service Booking API integration", () => {
       });
   });
 
+  it("allows exactly one winner across 50 simultaneous attempts for the same multi-slot booking", async () => {
+    const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
+    const Booking = (await import("../src/models/Booking.js")).default;
+    const slotMs = 15 * 60 * 1000;
+    const startAt = new Date(Math.ceil((Date.now() + 72 * 60 * 60 * 1000) / slotMs) * slotMs);
+    const endAt = new Date(startAt.getTime() + 30 * 60 * 1000);
+
+    await request(app)
+      .post("/api/v1/availability")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({ serviceId, startAt: startAt.toISOString(), endAt: endAt.toISOString() })
+      .expect(201);
+
+    const beforeCount = await Booking.countDocuments();
+    const attempts = await Promise.all(
+      Array.from({ length: 50 }, () => request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({ serviceId, startAt: startAt.toISOString() }))
+    );
+
+    const successes = attempts.filter((response) => response.status === 201);
+    const conflicts = attempts.filter((response) => response.status === 409);
+    expect(successes).toHaveLength(1);
+    expect(conflicts).toHaveLength(49);
+    expect(attempts.every((response) => [201, 409].includes(response.status))).toBe(true);
+
+    const slots = await AvailabilitySlot.find({
+      service: serviceId,
+      startAt: { $gte: startAt, $lt: endAt }
+    }).sort({ startAt: 1 }).lean();
+    expect(slots).toHaveLength(2);
+    expect(slots.every((slot) => slot.status === "booked")).toBe(true);
+    expect(slots.every((slot) => slot.booking?.toString() === successes[0].body.data.booking._id)).toBe(true);
+    expect(await Booking.countDocuments()).toBe(beforeCount + 1);
+    expect(await Booking.countDocuments({ slotIds: { $in: slots.map((slot) => slot._id) } })).toBe(1);
+  });
+
+  it("rolls back slot reservations and idempotency state when a booking write fails", async () => {
+    const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
+    const Booking = (await import("../src/models/Booking.js")).default;
+    const IdempotencyRecord = (await import("../src/models/IdempotencyRecord.js")).default;
+    const Service = (await import("../src/models/Service.js")).default;
+    const customer = await User.findOne({ email: "customer@example.test" });
+    const service = await Service.findById(serviceId);
+    const slotMs = 15 * 60 * 1000;
+    const startAt = new Date(Math.ceil((Date.now() + 10 * 60 * 60 * 1000) / slotMs) * slotMs);
+    const endAt = new Date(startAt.getTime() + service.durationMinutes * 60 * 1000);
+    const key = "transaction-rollback-booking-0001";
+
+    await request(app)
+      .post("/api/v1/availability")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .send({ serviceId, startAt: startAt.toISOString(), endAt: endAt.toISOString() })
+      .expect(201);
+
+    const slots = await AvailabilitySlot.find({
+      service: serviceId,
+      startAt: { $gte: startAt, $lt: endAt }
+    }).sort({ startAt: 1 });
+    expect(slots).toHaveLength(2);
+
+    // Seed a conflicting booking record to force the unique slotIds index to
+    // reject the API's Booking.create after its transaction has reserved slots.
+    const conflictingBooking = await Booking.create({
+      customer: customer._id,
+      provider: service.provider,
+      service: service._id,
+      slotIds: slots.map((slot) => slot._id),
+      startAt,
+      endAt,
+      priceAmount: service.priceAmount,
+      currency: service.currency,
+      status: "pending",
+      statusHistory: [{ status: "pending", changedBy: customer._id, note: "Rollback fixture." }]
+    });
+
+    await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .set("Idempotency-Key", key)
+      .send({ serviceId, startAt: startAt.toISOString() })
+      .expect(409);
+
+    const afterFailure = await AvailabilitySlot.find({ _id: { $in: slots.map((slot) => slot._id) } }).lean();
+    expect(afterFailure.every((slot) => slot.status === "available" && slot.booking === null)).toBe(true);
+    expect(await IdempotencyRecord.countDocuments({ key })).toBe(0);
+
+    await Booking.deleteOne({ _id: conflictingBooking._id });
+    const retry = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", `Bearer ${customerToken}`)
+      .set("Idempotency-Key", key)
+      .send({ serviceId, startAt: startAt.toISOString() })
+      .expect(201);
+
+    expect(retry.body.data.booking.status).toBe("pending");
+    expect(await IdempotencyRecord.countDocuments({ key })).toBe(1);
+    const afterRetry = await AvailabilitySlot.find({ _id: { $in: slots.map((slot) => slot._id) } }).lean();
+    expect(afterRetry.every((slot) => slot.status === "booked" && slot.booking?.toString() === retry.body.data.booking._id)).toBe(true);
+  });
+
   it("replays booking creation by idempotency key and rejects key reuse with a different payload", async () => {
     const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
     const Booking = (await import("../src/models/Booking.js")).default;
@@ -348,7 +450,7 @@ describe("Service Booking API integration", () => {
     expect(concurrent.map((response) => response.status)).toEqual([201, 201]);
     expect(concurrent[0].body.data.booking._id).toBe(concurrent[1].body.data.booking._id);
     expect(concurrent.filter((response) => response.headers["idempotency-replayed"] === "true")).toHaveLength(1);
-    expect(await IdempotencyRecord.countDocuments({ actor: (await User.findOne({ email: "customer@example.test" }))._id })).toBe(3);
+    expect(await IdempotencyRecord.countDocuments({ actor: (await User.findOne({ email: "customer@example.test" }))._id })).toBe(4);
   });
 
   it("releases slots on cancellation and rejection and protects provider location access", async () => {
