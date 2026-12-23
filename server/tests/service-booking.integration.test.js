@@ -58,12 +58,6 @@ describe("Service Booking API integration", () => {
       .expect(200);
 
     expect(refreshResponse.body.data.accessToken).toBeTruthy();
-    await request(app)
-      .post("/api/v1/auth/refresh")
-      .set("Origin", process.env.CLIENT_URL)
-      .set("Cookie", oldRefreshCookie)
-      .expect(401);
-
     const providerRegistration = await request(app)
       .post("/api/v1/auth/register")
       .send({
@@ -247,6 +241,76 @@ describe("Service Booking API integration", () => {
         expect(response.body.data.stats.completedBookings).toBe(1);
         expect(response.body.data.stats.totalReviews).toBe(1);
       });
+  });
+
+  it("revokes a replayed refresh-token family without affecting another device session", async () => {
+    const RefreshSession = (await import("../src/models/RefreshSession.js")).default;
+    const user = await User.create({
+      name: "Refresh Family Customer",
+      email: "refresh-family@example.test",
+      password: "StrongPassword123"
+    });
+    const login = async () => request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: user.email, password: "StrongPassword123" })
+      .expect(200);
+    const cookieFrom = (response) => response.headers["set-cookie"]
+      .find((cookie) => cookie.startsWith("refreshToken="))
+      .split(";")[0];
+
+    const deviceA = await login();
+    const deviceB = await login();
+    const deviceACookie = cookieFrom(deviceA);
+    const deviceBCookie = cookieFrom(deviceB);
+    const deviceAAccessToken = deviceA.body.data.accessToken;
+    const deviceBAccessToken = deviceB.body.data.accessToken;
+
+    const rotatedA = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", deviceACookie)
+      .expect(200);
+    const rotatedACookie = cookieFrom(rotatedA);
+
+    const sessions = await RefreshSession.find({ user: user._id }).lean();
+    const familyIds = [...new Set(sessions.map((session) => session.familyId))];
+    expect(familyIds).toHaveLength(2);
+
+    await request(app)
+      .get("/api/v1/admin/dashboard")
+      .expect(401);
+    await request(app)
+      .get("/api/v1/admin/dashboard")
+      .set("Authorization", `Bearer ${deviceBAccessToken}`)
+      .expect(403);
+
+    await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", deviceACookie)
+      .expect(401);
+
+    // Reuse of a consumed token revokes every refresh token and access token
+    // in that device family, while the independent device family remains valid.
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${deviceAAccessToken}`)
+      .expect(401);
+    await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", rotatedACookie)
+      .expect(401);
+
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${deviceBAccessToken}`)
+      .expect(200);
+    await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", deviceBCookie)
+      .expect(200);
   });
 
   it("replays booking creation by idempotency key and rejects key reuse with a different payload", async () => {
