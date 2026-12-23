@@ -96,12 +96,13 @@ export function refreshAccessSession({ force = false } = {}) {
     return performRefresh(observedToken);
   };
 
-  refreshPromise = refresh().finally(() => {
-    refreshPromise = null;
-    if (bootstrapPromise === refreshPromise) bootstrapPromise = null;
+  const pendingRefresh = refresh().finally(() => {
+    if (refreshPromise === pendingRefresh) refreshPromise = null;
+    if (bootstrapPromise === pendingRefresh) bootstrapPromise = null;
   });
-  if (!force) bootstrapPromise = refreshPromise;
-  return refreshPromise;
+  refreshPromise = pendingRefresh;
+  if (!force) bootstrapPromise = pendingRefresh;
+  return pendingRefresh;
 }
 
 export async function apiRequest(path, { token, headers, ...options } = {}) {
