@@ -15,8 +15,8 @@ let refreshPromise = null;
 let sessionChannel = null;
 const sessionListeners = new Set();
 
-function publishSession(session) {
-  if (typeof BroadcastChannel === "undefined") return;
+function ensureSessionChannel() {
+  if (typeof BroadcastChannel === "undefined") return null;
   if (!sessionChannel) {
     sessionChannel = new BroadcastChannel(SESSION_CHANNEL_NAME);
     sessionChannel.onmessage = ({ data }) => {
@@ -25,7 +25,11 @@ function publishSession(session) {
       sessionListeners.forEach((listener) => listener(currentSession));
     };
   }
-  sessionChannel.postMessage({ type: "session", session });
+  return sessionChannel;
+}
+
+function publishSession(session) {
+  ensureSessionChannel()?.postMessage({ type: "session", session });
 }
 
 export function setApiSession(session) {
@@ -35,6 +39,7 @@ export function setApiSession(session) {
 }
 
 export function subscribeToApiSession(listener) {
+  ensureSessionChannel();
   sessionListeners.add(listener);
   listener(currentSession);
   return () => sessionListeners.delete(listener);
