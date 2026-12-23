@@ -34,6 +34,14 @@ export default function AdminProviderVerificationsPage() {
     return () => { active = false; };
   }, [status, user, accessToken, filter]);
 
+  async function openDocument(record, document) {
+    setBusyId(record._id); setError("");
+    try {
+      const result = await apiRequest(`/admin/provider-verifications/${record._id}/documents/${document._id}/access`, { token: accessToken });
+      window.open(result.data.url, "_blank", "noopener,noreferrer");
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusyId(""); }
+  }
   async function review(record, decision) {
     let note = "";
     let validUntil;
@@ -93,6 +101,9 @@ export default function AdminProviderVerificationsPage() {
               <div className="mt-2 space-y-2">
                 {record.credentials.map((credential, index) => <div key={index} className="rounded-lg bg-slate-50 p-3 text-sm"><p className="font-semibold capitalize text-slate-900">{credential.type.replaceAll("_", " ")}</p><p className="mt-1 text-slate-600">Issuer: {credential.issuingAuthority}{credential.referenceCode ? ` · Reference: ${credential.referenceCode}` : ""}</p><p className="mt-1 text-slate-500">Expires: {credential.expiresAt ? new Date(credential.expiresAt).toLocaleDateString() : "Not provided"}</p></div>)}
               </div>
+              <h3 className="mt-5 text-sm font-bold text-slate-900">Private evidence documents</h3>
+              <div className="mt-2 space-y-2">{(record.documents || []).map((document) => <div key={document._id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm"><div><p className="font-semibold text-slate-900">{document.originalName}</p><p className="text-slate-500">{document.mimeType} · {(document.size / 1024).toFixed(0)} KB · malware scan: {document.scanStatus}</p></div><button type="button" disabled={Boolean(busyId) || document.scanStatus !== "clean"} onClick={() => openDocument(record, document)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-700 disabled:opacity-50">{busyId === record._id ? "Opening…" : "Secure preview"}</button></div>)}</div>
+              {record.status === "pending" && (record.documents || []).filter((document) => document.scanStatus === "clean").length === 0 && <p className="mt-3 text-sm text-amber-700">Approval is blocked until at least one clean evidence document is uploaded.</p>}
               {record.reviewNote && <p className="mt-3 text-sm text-slate-600">Previous review note: {record.reviewNote}</p>}
               {record.status === "pending" && <div className="mt-5 flex flex-wrap gap-2"><button disabled={Boolean(busyId)} onClick={() => review(record, "approve")} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busyId === record._id ? "Saving…" : "Approve verification"}</button><button disabled={Boolean(busyId)} onClick={() => review(record, "reject")} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">Reject</button></div>}
             </article>

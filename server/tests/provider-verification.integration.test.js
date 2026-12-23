@@ -1,9 +1,22 @@
-import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import request from "supertest";
 import { getAdminTotpCode } from "../src/utils/admin-mfa.js";
 
+jest.unstable_mockModule("../src/services/provider-verification-security.js", () => ({
+  scanAndStoreProviderDocument: jest.fn(async (buffer, metadata) => ({
+    storageKey: `test/${metadata.providerId}/${Date.now()}.pdf`,
+    originalName: metadata.originalName,
+    mimeType: "application/pdf",
+    size: buffer.length,
+    sha256: "a".repeat(64),
+    scanStatus: "clean",
+    scannedAt: new Date()
+  })),
+  createProviderDocumentReadUrl: jest.fn(async ({ storageKey }) => `https://private-storage.example.test/${storageKey}`),
+  deleteProviderDocumentObject: jest.fn(async () => {})
+}));
 describe("Provider verification API integration", () => {
   let replSet;
   let app;
@@ -84,6 +97,11 @@ describe("Provider verification API integration", () => {
     expect(mine.body.data.status).toBe("pending");
     expect(mine.body.data.isVerified).toBe(false);
 
+    await request(app).post("/api/v1/provider-verification/documents")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .attach("document", Buffer.from("%PDF-1.7\\nprovider evidence fixture"), { filename: "trade-license.pdf", contentType: "application/pdf" })
+      .expect(201);
+
     await request(app).put("/api/v1/provider-verification")
       .set("Authorization", `Bearer ${providerToken}`)
       .send({
@@ -126,8 +144,17 @@ describe("Provider verification API integration", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ decision: "reject", note: "Duplicate review attempt." }).expect(409);
 
+    const documentId = approvedMine.body.data.verification.documents[0]._id;
+    await request(app).get(`/api/v1/admin/provider-verifications/${verificationId}/documents/${documentId}/access`)
+      .set("Authorization", `Bearer ${customerToken}`).expect(403);
+    const documentAccess = await request(app).get(`/api/v1/admin/provider-verifications/${verificationId}/documents/${documentId}/access`)
+      .set("Authorization", `Bearer ${adminToken}`).expect(200);
+    expect(documentAccess.body.data.expiresInSeconds).toBe(60);
+    expect(documentAccess.body.data.url).toContain("private-storage.example.test");
+
     const audit = await request(app).get("/api/v1/admin/audit-logs")
       .set("Authorization", `Bearer ${adminToken}`).expect(200);
     expect(audit.body.data.logs.some((entry) => entry.action === "provider.verification_approved")).toBe(true);
+    expect(audit.body.data.logs.some((entry) => entry.action === "provider.verification_document_accessed")).toBe(true);
   });
 });

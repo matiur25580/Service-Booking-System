@@ -26,6 +26,7 @@ export default function ProviderVerificationPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [documentFile, setDocumentFile] = useState(null);
 
   async function loadVerification() {
     const result = await apiRequest("/provider-verification/mine", { token: accessToken });
@@ -100,6 +101,21 @@ export default function ProviderVerificationPage() {
     finally { setBusy(false); }
   }
 
+  async function uploadDocument(event) {
+    event.preventDefault();
+    if (!documentFile) return;
+    if (documentFile.size > 8 * 1024 * 1024) { setError("Document must be 8 MB or smaller."); return; }
+    const body = new FormData();
+    body.append("document", documentFile);
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await apiRequest("/provider-verification/documents", { method: "POST", token: accessToken, body });
+      setMessage(result.message || "Document uploaded securely.");
+      setDocumentFile(null);
+      await loadVerification();
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
+  }
   if (status !== "authenticated" || user?.role !== "provider" || loading) {
     return <main className="mx-auto max-w-3xl px-5 py-16 text-slate-600">Loading verification workspace…</main>;
   }
@@ -124,9 +140,18 @@ export default function ProviderVerificationPage() {
           {verification?.verification?.validUntil && <p className="mt-2 text-sm text-slate-600">Valid until: {new Date(verification.verification.validUntil).toLocaleDateString()}</p>}
           {verification?.isVerified && <p className="mt-3 text-sm font-semibold text-emerald-700">Your provider profile is currently verified.</p>}
         </section>
+        {verification?.verification && <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="text-xl font-bold text-slate-900">Verification evidence</h2>
+          <p className="mt-2 text-sm text-slate-500">PDF, JPEG, or PNG · maximum 8 MB each · up to five documents. Files are scanned before private storage. Only authorized administrators can review them.</p>
+          <div className="mt-4 space-y-2">{(verification.verification.documents || []).map((document) => <div key={document._id} className="flex items-center justify-between rounded-lg bg-slate-50 p-3 text-sm"><div><p className="font-medium text-slate-900">{document.originalName}</p><p className="text-slate-500">{document.mimeType} · {(document.size / 1024).toFixed(0)} KB · {document.scanStatus}</p></div><span className="text-xs text-slate-500">{new Date(document.uploadedAt).toLocaleDateString()}</span></div>)}</div>
+          {currentStatus === "pending" && (verification.verification.documents || []).length < 5 && <form onSubmit={uploadDocument} className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="grid flex-1 gap-1 text-sm font-medium text-slate-700">Add evidence document<input type="file" required accept="application/pdf,image/jpeg,image/png" onChange={(event) => setDocumentFile(event.target.files?.[0] || null)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+            <button disabled={busy || !documentFile} className="rounded-lg bg-slate-900 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Uploading…" : "Upload securely"}</button>
+          </form>}
+        </section>}
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-bold text-slate-900">Business and credential details</h2>
-          <p className="mt-2 text-sm text-slate-500">Enter accurate details that an administrator can check against the issuing authority. Do not enter passwords, bank details, or full government identity numbers. Document upload is not enabled until private object storage is configured.</p>
+          <p className="mt-2 text-sm text-slate-500">Enter accurate details that an administrator can check against the issuing authority. Do not enter passwords, bank details, or full government identity numbers. Uploads are accepted only after private storage and malware scanning have been configured by the platform.</p>
           <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-medium text-slate-700">Legal name<input required minLength={2} maxLength={120} value={form.legalName} onChange={(e) => setForm({ ...form, legalName: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2" /></label>
             <label className="grid gap-1 text-sm font-medium text-slate-700">Business name (optional)<input maxLength={120} value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2" /></label>
