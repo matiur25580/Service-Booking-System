@@ -56,13 +56,42 @@ jobs:
           for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
             for (const advisory of item.via ?? []) {
               if (typeof advisory === "string") continue;
-              advisories.set(advisory.url ?? advisory.title, { name, severity: advisory.severity, title: advisory.title, range: advisory.range, url: advisory.url });
+              const key = advisory.url ?? advisory.title;
+              const existing = advisories.get(key) ?? { packages: new Set(), severity: advisory.severity, title: advisory.title, range: advisory.range, url: advisory.url };
+              existing.packages.add(name);
+              advisories.set(key, existing);
             }
           }
-          console.log("npm audit summary:", JSON.stringify(report.metadata?.vulnerabilities ?? {}, null, 2));
-          for (const advisory of advisories.values()) console.log(JSON.stringify(advisory));
+          const summary = report.metadata?.vulnerabilities ?? {};
+          console.log("npm audit summary:", JSON.stringify(summary, null, 2));
+          const markdown = [
+            "## npm audit advisory inventory",
+            "",
+            "| Severity | Package(s) | Advisory | Affected range |",
+            "| --- | --- | --- | --- |",
+            ...[...advisories.values()].map((item) => {
+              const clean = (value) => String(value ?? "unknown").replaceAll("|", "\\|").replaceAll("\\n", " ");
+              return `| ${clean(item.severity)} | ${clean([...item.packages].join(", "))} | [${clean(item.title)}](${item.url}) | ${clean(item.range)} |`;
+            }),
+            "",
+            `**Totals:** ${JSON.stringify(summary)}`,
+            ""
+          ].join("\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
+          for (const advisory of advisories.values()) {
+            console.log(JSON.stringify({ ...advisory, packages: [...advisory.packages] }));
+          }
           NODE
           exit "$audit_status"
+
+      - name: Upload npm audit JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: ${{ runner.temp }}/npm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
