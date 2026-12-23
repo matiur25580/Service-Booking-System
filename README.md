@@ -90,7 +90,7 @@ The frontend may guide users to the appropriate workspace, but authorization is 
 
 | Layer | Technology | Responsibility |
 | --- | --- | --- |
-| Web application | Next.js 15 App Router, React 19, JavaScript | Marketplace, account, provider and admin experiences |
+| Web application | Next.js 16 App Router, React 19, JavaScript | Marketplace, account, provider and admin experiences |
 | Styling | Tailwind CSS 4 | Responsive UI styling |
 | API | Node.js, Express.js | Versioned REST endpoints and business rules |
 | Data | MongoDB, Mongoose | Users, services, availability, bookings, reviews, audit data |
