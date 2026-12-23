@@ -305,11 +305,26 @@ describe("Service Booking API integration", () => {
       .get("/api/v1/auth/me")
       .set("Authorization", `Bearer ${deviceBAccessToken}`)
       .expect(200);
-    await request(app)
+    const rotatedB = await request(app)
       .post("/api/v1/auth/refresh")
       .set("Origin", process.env.CLIENT_URL)
       .set("Cookie", deviceBCookie)
       .expect(200);
+    const rotatedBCookie = cookieFrom(rotatedB);
+
+    await request(app)
+      .post("/api/v1/auth/logout")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", rotatedBCookie)
+      .expect(200);
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${deviceBAccessToken}`)
+      .expect(401);
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${rotatedB.body.data.accessToken}`)
+      .expect(401);
   });
 
   it("replays booking creation by idempotency key and rejects key reuse with a different payload", async () => {
