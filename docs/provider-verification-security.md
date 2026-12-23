@@ -17,7 +17,7 @@ Do not enable production document collection until malware scanning, audited adm
 ## Environment
 Set server-only secrets: `PROVIDER_DOCUMENT_S3_BUCKET`, `PROVIDER_DOCUMENT_S3_REGION`, `PROVIDER_DOCUMENT_S3_ACCESS_KEY_ID`, `PROVIDER_DOCUMENT_S3_SECRET_ACCESS_KEY`. Optional: `PROVIDER_DOCUMENT_S3_SESSION_TOKEN`, `PROVIDER_DOCUMENT_S3_ENDPOINT`.
 
-Upload URLs expire after five minutes and bind the Content-Type header. The browser must send that exact header.
+Upload URLs expire after five minutes and bind the Content-Type header. The browser must submit the returned form fields together with the file using multipart/form-data; do not alter the signed fields.
 
 ## API
 - `POST /api/v1/provider-verification/documents/upload-intents`
