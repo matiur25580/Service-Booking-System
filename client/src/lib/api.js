@@ -41,7 +41,9 @@ export function setApiSession(session) {
 export function subscribeToApiSession(listener) {
   ensureSessionChannel();
   sessionListeners.add(listener);
-  listener(currentSession);
+  // Do not publish the initial null value: AuthProvider must stay in its
+  // loading state until the cookie-backed bootstrap refresh has completed.
+  if (currentSession) listener(currentSession);
   return () => sessionListeners.delete(listener);
 }
 
