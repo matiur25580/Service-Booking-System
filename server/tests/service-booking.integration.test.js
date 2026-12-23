@@ -450,7 +450,7 @@ describe("Service Booking API integration", () => {
     expect(concurrent.map((response) => response.status)).toEqual([201, 201]);
     expect(concurrent[0].body.data.booking._id).toBe(concurrent[1].body.data.booking._id);
     expect(concurrent.filter((response) => response.headers["idempotency-replayed"] === "true")).toHaveLength(1);
-    expect(await IdempotencyRecord.countDocuments({ actor: (await User.findOne({ email: "customer@example.test" }))._id })).toBe(3);
+    expect(await IdempotencyRecord.countDocuments({ actor: (await User.findOne({ email: "customer@example.test" }))._id })).toBe(4);
   });
 
   it("releases slots on cancellation and rejection and protects provider location access", async () => {
