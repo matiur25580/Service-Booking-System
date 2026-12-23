@@ -31,6 +31,7 @@ const userSchema = new mongoose.Schema({
   adminMfaEnabledAt: { type: Date, default: null },
   adminMfaLastUsedStep: { type: Number, default: -1 },
   adminMfaChallengeHash: { type: String, select: false, default: null },
+  adminMfaRecoveryCodeHashes: { type: [String], select: false, default: [] },
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
