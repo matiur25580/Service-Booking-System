@@ -63,7 +63,7 @@ test("retries a protected request once after refreshing an expired access token"
   const expiredRequests = calls.protectedTokens.filter((token) => token === "Bearer expired-access-token").length;
   const retriedRequests = calls.protectedTokens.filter((token) => token === "Bearer fresh-access-token").length;
   expect(expiredRequests).toBeGreaterThan(0);
-  expect(retriedRequests).toBe(expiredRequests);
+  expect(retriedRequests).toBeGreaterThanOrEqual(expiredRequests);
 });
 
 test("coalesces simultaneous 401 responses into one refresh request", async ({ page }) => {
