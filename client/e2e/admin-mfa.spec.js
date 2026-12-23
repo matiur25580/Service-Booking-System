@@ -54,7 +54,7 @@ test("administrator login requires a valid authenticator challenge", async ({ pa
   await expect(page.getByText("Authenticator code is invalid.", { exact: true })).toBeVisible();
 
   await page.getByLabel("Authenticator code").fill("123456");
-  await page.getByRole("button", { name: "Verify code" }).click();
+  await page.getByRole("button", { name: "Verify sign-in" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Hello, MFA Admin" })).toBeVisible();
 });
