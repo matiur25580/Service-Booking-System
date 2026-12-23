@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import ProviderVerification from "../models/ProviderVerification.js";
 import ProviderVerificationDocument from "../models/ProviderVerificationDocument.js";
-import { createProviderDocumentHeadUrl, createProviderDocumentUploadUrl } from "../config/provider-document-storage.js";
+import { createProviderDocumentHeadUrl, createProviderDocumentUploadForm } from "../config/provider-document-storage.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 const MAX_DOCUMENTS = 5, MAX_FILE_SIZE = 10 * 1024 * 1024;
 const safeFilename = (value) => value.normalize("NFKC").replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 160);
@@ -21,8 +21,8 @@ export const createProviderDocumentUploadIntent = asyncHandler(async (req, res) 
     document = await ProviderVerificationDocument.create({ provider: req.user._id, verification: verification._id, credentialType, originalFilename: safeFilename(filename), declaredContentType: contentType, fileSize, objectKey: `quarantine/provider-verifications/${req.user._id}/${randomUUID()}`, idempotencyKey, status: "initiated", uploadExpiresAt: new Date(Date.now() + 300000) });
     document = await ProviderVerificationDocument.findById(document._id).select("+objectKey");
   }
-  const uploadUrl = createProviderDocumentUploadUrl(document.objectKey, document.declaredContentType);
-  return res.status(201).json({ success: true, message: "Short-lived upload authorization created. The document remains quarantined pending malware scanning.", data: { document: publicDocument(document), upload: { method: "PUT", url: uploadUrl, requiredHeaders: { "Content-Type": document.declaredContentType }, expiresAt: document.uploadExpiresAt } } });
+  const upload = createProviderDocumentUploadForm({ objectKey: document.objectKey, contentType: document.declaredContentType, maxBytes: MAX_FILE_SIZE });
+  return res.status(201).json({ success: true, message: "Short-lived upload authorization created. The document remains quarantined pending malware scanning.", data: { document: publicDocument(document), upload: { method: "POST", url: upload.url, fields: upload.fields, expiresAt: upload.expiresAt } } });
 });
 export const completeProviderDocumentUpload = asyncHandler(async (req, res) => {
   const document = await ProviderVerificationDocument.findOne({ _id: req.validated.params.id, provider: req.user._id }).select("+objectKey");
