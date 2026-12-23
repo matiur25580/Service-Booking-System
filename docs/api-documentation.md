@@ -25,8 +25,6 @@ Every administrator login is challenged after password verification. An administ
 - `POST /auth/admin/mfa/setup/confirm` — confirms first-login enrollment. Body: `{ "challengeToken": "...", "password": "current-password", "code": "123456" }`. On success, enables encrypted TOTP, invalidates prior sessions, creates a new session, and returns ten one-time recovery codes. Save the codes immediately; they are never retrievable in plaintext again.
 - `POST /auth/admin/mfa/verify` — completes a returning administrator's password login challenge. Body accepts exactly one of `{ "challengeToken": "...", "code": "123456" }` or `{ "challengeToken": "...", "recoveryCode": "ABCD-EF01-2345-6789" }`. Challenges expire after five minutes and are single-use. TOTP codes use a one-step clock-skew window and cannot be reused; each recovery code is single-use and stored only as a SHA-256 hash.
 - `POST /auth/admin/mfa/recovery-codes/rotate` — authenticated administrator only. Body: `{ "password": "current-password", "code": "123456" }`. Re-authenticates with password and a fresh TOTP code, replaces all recovery-code hashes, invalidates every previous recovery code, and returns ten new one-time codes.
-- `POST /auth/admin/mfa/enroll` and `POST /auth/admin/mfa/confirm` — retained legacy authenticated enrollment routes for compatibility; new administrator onboarding uses the mandatory challenge-based setup endpoints.
-
 Recovery-code use and rotation are written to the administrator audit trail. Recovery codes cannot be viewed or restored by support staff. If an administrator loses both the authenticator and all recovery codes, access requires a separately verified trusted-operator recovery procedure; no self-service MFA reset endpoint is exposed.
  
 ### POST /auth/refresh
