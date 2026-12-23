@@ -201,7 +201,7 @@ Notification records are written to a MongoDB outbox in the booking transaction 
 - Authentication and location endpoints use shared Redis counters when `REDIS_URL` is configured; the process-local fallback is for single-process development.
 - Secrets belong in environment configuration or a secret manager, never in source control or README examples.
 
-**Production hardening still recommended:** MFA for privileged users, provider identity/credential verification, stronger abuse and fraud controls, security monitoring, dependency/SBOM policy, external penetration testing, and documented data-retention procedures.
+**Production hardening still recommended:** provider identity/credential verification, stronger abuse and fraud controls, security monitoring, dependency/SBOM policy, external penetration testing, and documented data-retention procedures. Administrator MFA is mandatory in the application; production still requires verifying the encryption key, enrolling every admin, and rehearsing trusted-operator recovery.
 
 ## Testing and quality engineering
 
@@ -352,7 +352,7 @@ Never commit real credentials. Use local `.env` files for development and the ho
 | `NEXT_PUBLIC_API_URL` | Frontend | API origin, without the `/api/v1` suffix |
 | `REDIS_URL` | API | Private Redis/Valkey connection URL for shared limits, Socket.IO adapter, and BullMQ |
 
-The frontend API client appends `/api/v1` to `NEXT_PUBLIC_API_URL`. Do not include that suffix in the environment value. Redis is optional for single-process development; do not horizontally scale the API until a shared private Redis endpoint is configured. Generate the administrator MFA key with `openssl rand -hex 32`, keep it stable in a secret manager, and never commit the real value. MFA is currently opt-in per administrator until the production rollout gate is completed.
+The frontend API client appends `/api/v1` to `NEXT_PUBLIC_API_URL`. Do not include that suffix in the environment value. Redis is optional for single-process development; do not horizontally scale the API until a shared private Redis endpoint is configured. Generate the administrator MFA key with `openssl rand -hex 32`, keep it stable in a secret manager, and never commit the real value. Every administrator must complete authenticator enrollment at first login; ten one-time recovery codes are issued once and stored as hashes. Administrators can rotate them after password and TOTP verification.
 
 ## API overview
 
@@ -408,7 +408,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 | P1 | Provider verification, credential expiry, trust and safety workflows | Improve marketplace quality and customer confidence | Planned |
 | P1 | Booking reschedule request/approval with transactional slot replacement | Support schedule changes without double-booking or losing the original slot | Merged into main; backend integration, frontend build, and browser CI passed |
 | P1 | Disputes, cancellation policy, service evidence and support cases | Support real-world service operations | Planned |
-| P1 | Fine-grained permissions, admin MFA, session/device management | Strengthen privileged access | TOTP enrollment and login challenge implemented for enrolled admins; mandatory enrollment rollout, recovery, and device/session management remain planned |
+| P1 | Fine-grained permissions, admin MFA, session/device management | Strengthen privileged access | Mandatory first-login TOTP enrollment, login challenge, single-use hashed recovery codes, and re-authenticated recovery-code rotation implemented; trusted-operator recovery runbook and device/session management remain operational follow-ups |
 | P2 | Razorpay order verification, signed webhooks, idempotent full refunds | Enable commercial transactions safely | Implemented; real Test Mode verification pending |
 | P2 | Provider payouts, immutable financial ledger, reconciliation and settlement reports | Support provider settlements safely | Planned |
 | P2 | Provider performance analytics, SLA reporting, cohort and demand insights | Improve operational decisions | Planned |
