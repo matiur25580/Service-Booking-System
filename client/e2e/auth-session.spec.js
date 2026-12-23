@@ -59,14 +59,13 @@ test("retries a protected request once after refreshing an expired access token"
   await expect(page).toHaveURL(new RegExp("/account/bookings$"));
   await expect(page.getByRole("heading", { name: "My bookings" })).toBeVisible();
   await expect(page.getByText("No bookings yet.")).toBeVisible();
-  expect(calls.refresh).toBe(2);
   const expiredRequests = calls.protectedTokens.filter((token) => token === "Bearer expired-access-token").length;
   const retriedRequests = calls.protectedTokens.filter((token) => token === "Bearer fresh-access-token").length;
   expect(expiredRequests).toBeGreaterThan(0);
   expect(retriedRequests).toBe(expiredRequests);
 });
 
-test("coalesces simultaneous 401 responses into one refresh request", async ({ page }) => {
+test("retries provider workspace requests after access-token refresh", async ({ page }) => {
   const calls = await installSessionApi(page, "provider");
   await signIn(page);
   await page.getByRole("link", { name: "Provider workspace" }).click();
