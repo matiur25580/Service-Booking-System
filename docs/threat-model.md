@@ -34,7 +34,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 | --- | --- | --- |
 | Credential stuffing or brute force | Account takeover | Login rate limits; verify shared Redis behavior and tune thresholds |
 | Administrator password compromise | Privileged platform takeover | TOTP challenge after password for enrolled admins, encrypted TOTP secret, one-time short-lived challenge, replay prevention; enforce enrollment for all production admins and document recovery |
-| Refresh-token theft or replay | Session takeover | Hashed refresh tokens, transactional rotation, per-device family IDs, family-wide revocation on replay, and access-token binding to an active family; test replay, logout, device isolation, and concurrent client refresh behavior |
+| Refresh-token theft or replay | Session takeover | Hashed refresh tokens, transactional rotation, per-device family IDs, family-wide revocation on replay, access-token binding to an active family, and periodic Socket.IO family checks; test replay, logout, device isolation, and concurrent client refresh behavior |
 | Cross-role or IDOR access | Exposure or mutation of another user's data | Backend role and ownership checks; maintain negative authorization tests for every resource |
 | Concurrent booking race | Double booking or lost availability | Transactional slot reservation and unique indexes; run concurrent conflict and rollback tests |
 | Forged or replayed payment webhook | Incorrect payment/refund state | Raw-body HMAC verification and event ID deduplication; test duplicate, delayed, and out-of-order events |
@@ -60,7 +60,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 
 - Add and maintain negative tests for customer/provider/admin authorization boundaries.
 - Exercise concurrent booking, transaction rollback, cancellation, and reschedule conflict cases.
-- Test refresh rotation, replay, family-wide revocation, independent-device isolation, logout, and account deactivation; browser requests share a single in-tab refresh operation.
+- Test refresh rotation, replay, family-wide revocation, independent-device isolation, logout, and account deactivation; browser requests coordinate refresh within and across tabs using single-flight, Web Locks, and BroadcastChannel.
 - Test invalid webhook signatures, duplicate event IDs, amount mismatch, and out-of-order payment events.
 - Test socket authentication expiry, unauthorized room access, and participant-only delivery.
 - Run dependency review, CodeQL, staging smoke tests, and periodic external security review.
