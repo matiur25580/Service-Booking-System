@@ -327,6 +327,55 @@ describe("Service Booking API integration", () => {
       .expect(401);
   });
 
+  it("invalidates legacy sessions and access tokens when an untracked refresh token is replayed", async () => {
+    const RefreshSession = (await import("../src/models/RefreshSession.js")).default;
+    const { createAccessToken, createRefreshToken, hashRefreshToken } = await import("../src/utils/tokens.js");
+    const user = await User.create({
+      name: "Legacy Session Customer",
+      email: "legacy-session@example.test",
+      password: "StrongPassword123"
+    });
+    const usedToken = createRefreshToken();
+    const otherDeviceToken = createRefreshToken();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    await RefreshSession.create([
+      {
+        user: user._id,
+        tokenHash: hashRefreshToken(usedToken),
+        expiresAt,
+        revokedAt: new Date()
+      },
+      {
+        user: user._id,
+        tokenHash: hashRefreshToken(otherDeviceToken),
+        expiresAt
+      }
+    ]);
+    const legacyAccessToken = createAccessToken(user);
+
+    await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", `refreshToken=${usedToken}`)
+      .expect(401);
+
+    const persistedUser = await User.findById(user._id);
+    expect(persistedUser.authVersion).toBe(1);
+    const sessions = await RefreshSession.find({ user: user._id }).lean();
+    expect(sessions.every((session) => session.revokedAt)).toBe(true);
+
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${legacyAccessToken}`)
+      .expect(401);
+    await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", `refreshToken=${otherDeviceToken}`)
+      .expect(401);
+  });
+
   it("replays booking creation by idempotency key and rejects key reuse with a different payload", async () => {
     const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
     const Booking = (await import("../src/models/Booking.js")).default;
