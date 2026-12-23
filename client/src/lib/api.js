@@ -76,7 +76,7 @@ async function performRefresh(observedToken) {
 // Refreshes are single-flight within a tab and coordinated across tabs with
 // the Web Locks API. BroadcastChannel shares the newly issued short-lived
 // access token so waiting tabs do not rotate the same HttpOnly cookie again.
-export function refreshAccessSession({ force = false } = {}) {
+export function refreshAccessSession({ force = false, observedToken } = {}) {
   if (!force) {
     if (currentSession?.accessToken) return Promise.resolve(currentSession);
     if (bootstrapPromise) return bootstrapPromise;
@@ -88,12 +88,12 @@ export function refreshAccessSession({ force = false } = {}) {
 
   if (refreshPromise) return refreshPromise;
 
-  const observedToken = currentSession?.accessToken || null;
+  const tokenAtRefreshRequest = observedToken ?? currentSession?.accessToken ?? null;
   const refresh = () => {
     if (typeof navigator !== "undefined" && navigator.locks?.request) {
-      return navigator.locks.request(REFRESH_LOCK_NAME, () => performRefresh(observedToken));
+      return navigator.locks.request(REFRESH_LOCK_NAME, () => performRefresh(tokenAtRefreshRequest));
     }
-    return performRefresh(observedToken);
+    return performRefresh(tokenAtRefreshRequest);
   };
 
   const pendingRefresh = refresh().finally(() => {
@@ -120,7 +120,7 @@ export async function apiRequest(path, { token, headers, ...options } = {}) {
 
   let response = await send(requestToken);
   if (response.status === 401 && requestToken && !NO_REFRESH_PATHS.has(path)) {
-    const refreshedSession = await refreshAccessSession({ force: true });
+    const refreshedSession = await refreshAccessSession({ force: true, observedToken: requestToken });
     if (refreshedSession?.accessToken) {
       response = await send(refreshedSession.accessToken);
     }
