@@ -550,7 +550,7 @@ export const refresh = asyncHandler(async (req, res) => {
         .select("_id name email role isActive authVersion adminMfaEnabledAt providerVerificationStatus providerVerificationExpiresAt")
         .session(transaction);
 
-      if (!user || !user.isActive) {
+      if (!user || !user.isActive || (user.role === "admin" && !user.adminMfaEnabledAt)) {
         await RefreshSession.updateMany(
           { user: currentSession.user, familyId, revokedAt: null },
           { $set: { revokedAt: now } },
