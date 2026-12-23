@@ -5,8 +5,6 @@ import {
   refresh,
   logout,
   getCurrentUser,
-  beginAdminMfaEnrollment,
-  confirmAdminMfaEnrollment,
   verifyAdminMfaLogin,
   beginAdminMfaSetup,
   confirmAdminMfaSetup,
@@ -19,8 +17,6 @@ import { requireTrustedOrigin } from "../middlewares/requireTrustedOrigin.js";
 import {
   registerSchema,
   loginSchema,
-  adminMfaEnrollmentSchema,
-  adminMfaConfirmationSchema,
   adminMfaLoginSchema,
   adminMfaSetupSchema,
   adminMfaSetupConfirmationSchema,
@@ -36,8 +32,6 @@ router.post("/admin/mfa/verify", loginRateLimiter, requireTrustedOrigin, validat
 router.post("/admin/mfa/setup", loginRateLimiter, validate(adminMfaSetupSchema), beginAdminMfaSetup);
 router.post("/admin/mfa/setup/confirm", loginRateLimiter, validate(adminMfaSetupConfirmationSchema), confirmAdminMfaSetup);
 router.post("/admin/mfa/recovery-codes/rotate", authenticate, authorize("admin"), validate(adminMfaRecoveryRotationSchema), rotateAdminMfaRecoveryCodes);
-router.post("/admin/mfa/enroll", authenticate, authorize("admin"), validate(adminMfaEnrollmentSchema), beginAdminMfaEnrollment);
-router.post("/admin/mfa/confirm", authenticate, authorize("admin"), validate(adminMfaConfirmationSchema), confirmAdminMfaEnrollment);
 router.post("/refresh", refreshRateLimiter, requireTrustedOrigin, refresh);
 router.post("/logout", requireTrustedOrigin, logout);
 router.get("/me", authenticate, getCurrentUser);
