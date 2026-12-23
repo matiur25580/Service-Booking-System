@@ -135,31 +135,38 @@ export const verifyAdminMfaLogin = asyncHandler(async (req, res) => {
   let recoveryCodeUsed = false;
   if (req.validated.body.recoveryCode) {
     const recoveryHash = hashAdminMfaRecoveryCode(req.validated.body.recoveryCode);
-    authenticatedUser = await User.findOneAndUpdate(
-      {
-        _id: user._id,
-        role: "admin",
-        isActive: true,
-        adminMfaEnabledAt: { $ne: null },
-        adminMfaChallengeHash: challengeHash,
-        adminMfaRecoveryCodeHashes: recoveryHash
-      },
-      {
-        $pull: { adminMfaRecoveryCodeHashes: recoveryHash },
-        $set: { adminMfaChallengeHash: null }
-      },
-      { new: true }
-    );
-    recoveryCodeUsed = Boolean(authenticatedUser);
-    if (authenticatedUser) {
-      await AdminAuditLog.create({
-        actor: user._id,
-        action: "admin.mfa_recovery_code_used",
-        targetType: "User",
-        targetId: user._id,
-        metadata: { remainingRecoveryCodes: authenticatedUser.adminMfaRecoveryCodeHashes?.length ?? 0 }
+    const recoverySession = await mongoose.startSession();
+    try {
+      await recoverySession.withTransaction(async () => {
+        authenticatedUser = await User.findOneAndUpdate(
+          {
+            _id: user._id,
+            role: "admin",
+            isActive: true,
+            adminMfaEnabledAt: { $ne: null },
+            adminMfaChallengeHash: challengeHash,
+            adminMfaRecoveryCodeHashes: recoveryHash
+          },
+          {
+            $pull: { adminMfaRecoveryCodeHashes: recoveryHash },
+            $set: { adminMfaChallengeHash: null }
+          },
+          { new: true, session: recoverySession }
+        ).select("+adminMfaRecoveryCodeHashes");
+        if (authenticatedUser) {
+          await AdminAuditLog.create([{
+            actor: user._id,
+            action: "admin.mfa_recovery_code_used",
+            targetType: "User",
+            targetId: user._id,
+            metadata: { remainingRecoveryCodes: authenticatedUser.adminMfaRecoveryCodeHashes.length }
+          }], { session: recoverySession });
+        }
       });
+    } finally {
+      await recoverySession.endSession();
     }
+    recoveryCodeUsed = Boolean(authenticatedUser);
   } else {
     const secret = decryptAdminMfaSecret(user.adminMfaSecretEncrypted);
     const verifiedStep = verifyAdminTotp(secret, req.validated.body.code);
