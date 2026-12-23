@@ -145,7 +145,7 @@ export default function AuthForm({ mode }) {
         <div className="space-y-3">
           <p className="rounded-xl bg-indigo-50 p-4 text-sm text-indigo-900">Password verified. Complete administrator sign-in with your authenticator or a one-time recovery code.</p>
           <label htmlFor="mfa-code" className="block text-sm font-medium text-slate-700">{recoveryMode ? "Recovery code" : "Authenticator code"}</label>
-          <input id="mfa-code" type="text" inputMode={recoveryMode ? "text" : "numeric"} pattern={recoveryMode ? undefined : "[0-9]{6}"} maxLength={recoveryMode ? 19 : 6} value={mfaCode} onChange={(event) => setMfaCode(recoveryMode ? event.target.value.toUpperCase().slice(0, 19) : event.target.value.replace(/\D/g, "").slice(0, 6))} required autoComplete={recoveryMode ? "off" : "one-time-code"} className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-lg tracking-wider" />
+          <input id="mfa-code" type="text" inputMode={recoveryMode ? "text" : "numeric"} pattern={recoveryMode ? undefined : "[0-9]{6}"} maxLength={recoveryMode ? 29 : 6} value={mfaCode} onChange={(event) => setMfaCode(recoveryMode ? event.target.value.toUpperCase().slice(0, 19) : event.target.value.replace(/\D/g, "").slice(0, 6))} required autoComplete={recoveryMode ? "off" : "one-time-code"} className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-lg tracking-wider" />
           <button type="button" onClick={() => { setRecoveryMode((value) => !value); setMfaCode(""); setError(""); }} className="text-sm font-semibold text-indigo-600">
             {recoveryMode ? "Use authenticator code instead" : "Use a recovery code"}
           </button>
