@@ -42,6 +42,7 @@ export const submitProviderVerification = asyncHandler(async (req, res) => {
     referenceCode: item.referenceCode || null,
     expiresAt: item.expiresAt ? new Date(item.expiresAt) : null
   }));
+  const previousDocuments = existing ? await ProviderVerificationDocument.find({ verification: existing._id, deletedAt: null }).select("+storageKey").lean() : [];
   const verification = existing || new ProviderVerification({ provider: req.user._id });
   Object.assign(verification, {
     legalName, businessName: businessName || null, businessType, serviceRegion,
@@ -51,9 +52,14 @@ export const submitProviderVerification = asyncHandler(async (req, res) => {
     reviewedBy: null,
     reviewedAt: null,
     reviewNote: null,
-    validUntil: null
+    validUntil: null,
+    documents: []
   });
   await verification.save();
+  if (previousDocuments.length) {
+    await ProviderVerificationDocument.updateMany({ _id: { $in: previousDocuments.map((document) => document._id) } }, { $set: { deletedAt: new Date() } });
+    await Promise.allSettled(previousDocuments.map((document) => deleteProviderDocumentObject({ storageKey: document.storageKey })));
+  }
   await User.updateOne({ _id: req.user._id, role: "provider" }, {
     $set: { providerVerificationStatus: "pending", providerVerificationExpiresAt: null }
   });
@@ -94,8 +100,6 @@ export const uploadProviderVerificationDocument = asyncHandler(async (req, res) 
   if (!req.file) return res.status(400).json({ success: false, message: "Choose a document to upload." });
   const verification = await ProviderVerification.findOne({ provider: req.user._id, status: "pending" });
   if (!verification) return res.status(409).json({ success: false, message: "Submit or update your verification details before uploading evidence." });
-  const documentCount = await ProviderVerificationDocument.countDocuments({ verification: verification._id, deletedAt: null });
-  if (documentCount >= 5) return res.status(409).json({ success: false, message: "A verification submission can contain at most five documents." });
   const stored = await scanAndStoreProviderDocument(req.file.buffer, { providerId: req.user._id, originalName: req.file.originalname, declaredMimeType: req.file.mimetype });
   let createdDocument;
   const session = await mongoose.startSession();
@@ -103,7 +107,9 @@ export const uploadProviderVerificationDocument = asyncHandler(async (req, res) 
     await session.withTransaction(async () => {
       const current = await ProviderVerification.findOne({ _id: verification._id, provider: req.user._id, status: "pending" }).session(session);
       if (!current) { const error = new Error("Verification is no longer accepting documents."); error.statusCode = 409; throw error; }
-      [createdDocument] = await ProviderVerificationDocument.create([{ provider: req.user._id, verification: current._id, ...stored }], { session });
+      const currentCount = await ProviderVerificationDocument.countDocuments({ verification: current._id, deletedAt: null }).session(session);
+      if (currentCount >= 5) { const error = new Error("A verification submission can contain at most five documents."); error.statusCode = 409; throw error; }
+      [createdDocument] = await ProviderVerificationDocument.create([{ provider: req.user._id, verification: current._id, slot: currentCount, ...stored }], { session });
       current.documents.push(createdDocument._id);
       await current.save({ session });
       await AdminAuditLog.create([{ actor: req.user._id, action: "provider.verification_document_uploaded", targetType: "ProviderVerificationDocument", targetId: createdDocument._id, metadata: { providerId: req.user._id, verificationId: current._id, mimeType: stored.mimeType, size: stored.size, sha256: stored.sha256 } }], { session });
@@ -117,7 +123,10 @@ export const uploadProviderVerificationDocument = asyncHandler(async (req, res) 
 
 export const getProviderVerificationDocumentAccess = asyncHandler(async (req, res) => {
   const { id, documentId } = req.validated.params;
-  const document = await ProviderVerificationDocument.findOne({ _id: documentId, verification: id, deletedAt: null, scanStatus: "clean" }).select("+storageKey").lean();
+  const verification = await ProviderVerification.exists({ _id: id, documents: documentId });
+  const document = verification
+    ? await ProviderVerificationDocument.findOne({ _id: documentId, verification: id, deletedAt: null, scanStatus: "clean" }).select("+storageKey").lean()
+    : null;
   if (!document) return res.status(404).json({ success: false, message: "Verification document was not found." });
   await AdminAuditLog.create({ actor: req.user._id, action: "provider.verification_document_accessed", targetType: "ProviderVerificationDocument", targetId: document._id, metadata: { providerId: document.provider, verificationId: document.verification, mimeType: document.mimeType, size: document.size } });
   const url = await createProviderDocumentReadUrl({ storageKey: document.storageKey });

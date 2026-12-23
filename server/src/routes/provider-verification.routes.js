@@ -7,13 +7,13 @@ import {
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
 import { validate } from "../middlewares/validate.js";
-import { receiveProviderVerificationDocument } from "../middlewares/provider-verification-upload.js";
+import { receiveProviderVerificationDocument, providerVerificationDocumentUploadLimiter } from "../middlewares/provider-verification-upload.js";
 import { providerVerificationSubmitSchema } from "../validators/provider-verification.validators.js";
 
 const router = Router();
 router.use(authenticate, authorize("provider"));
 router.get("/mine", getMyProviderVerification);
 router.put("/", validate(providerVerificationSubmitSchema), submitProviderVerification);
-router.post("/documents", receiveProviderVerificationDocument, uploadProviderVerificationDocument);
+router.post("/documents", providerVerificationDocumentUploadLimiter, receiveProviderVerificationDocument, uploadProviderVerificationDocument);
 
 export default router;

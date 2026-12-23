@@ -97,10 +97,6 @@ describe("Provider verification API integration", () => {
     expect(mine.body.data.status).toBe("pending");
     expect(mine.body.data.isVerified).toBe(false);
 
-    await request(app).post("/api/v1/provider-verification/documents")
-      .set("Authorization", `Bearer ${providerToken}`)
-      .attach("document", Buffer.from("%PDF-1.7\\nprovider evidence fixture"), { filename: "trade-license.pdf", contentType: "application/pdf" })
-      .expect(201);
 
     await request(app).put("/api/v1/provider-verification")
       .set("Authorization", `Bearer ${providerToken}`)
@@ -115,6 +111,18 @@ describe("Provider verification API integration", () => {
       .set("Authorization", `Bearer ${adminToken}`).expect(200);
     expect(queue.body.data.verifications).toHaveLength(1);
     const verificationId = queue.body.data.verifications[0]._id;
+
+    await request(app).patch(`/api/v1/admin/provider-verifications/${verificationId}/review`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ decision: "approve", note: "Reviewed.", validUntil: new Date(Date.now() + 365 * 86400000).toISOString() })
+      .expect(409);
+
+    await request(app).post("/api/v1/provider-verification/documents")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .attach("document", Buffer.from("%PDF-1.7\\nprovider evidence fixture"), { filename: "trade-license.pdf", contentType: "application/pdf" })
+      .expect(201);
+
+
 
     await request(app).patch(`/api/v1/admin/provider-verifications/${verificationId}/review`)
       .set("Authorization", `Bearer ${customerToken}`)

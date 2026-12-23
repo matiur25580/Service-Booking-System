@@ -41,6 +41,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 | Payment amount tampering | Financial loss | Server-derived amount and gateway amount/currency/order reconciliation |
 | Private socket event leakage | Booking or location disclosure | Authenticated sockets and server-derived rooms; test cross-user subscription attempts |
 | Location misuse | Physical privacy harm | Explicit sharing, booking-scoped access, rate limits, clearing and retention policy |
+| Malicious provider evidence | Malware execution or sensitive document exposure | PDF/JPEG/PNG signature allowlist, 8 MiB cap, ClamAV fail-closed scan, private S3-compatible storage, admin-only 60-second signed URLs, and audited reads; verify bucket policy and scanner availability in staging |
 | Queue outage or duplicate delivery | Delayed or repeated notifications | Transactional outbox, retries, dead-letter state, event IDs; test recovery and idempotent clients |
 | Malicious dependency or vulnerable package | Supply-chain compromise | Dependabot and CodeQL automation; review updates and run dependency/security audits |
 | Secret committed to Git | Infrastructure compromise | Secret hygiene, least privilege, rotation; enable repository secret scanning and push protection in GitHub settings |
@@ -73,4 +74,4 @@ This document records the principal trust boundaries and abuse cases for the Ser
 - No independent penetration test or formal security assessment is claimed.
 - GitHub secret scanning, push protection, branch protection, and required reviews must be enabled and verified in repository settings.
 - Centralized security alerting and production incident drills remain operational prerequisites.
-- Provider identity evidence handling requires private storage, malware scanning, audited access, and a retention/deletion policy before document uploads are introduced.
+- Provider evidence upload and restricted admin access are implemented behind private S3-compatible storage and ClamAV configuration. Uploads fail closed without both dependencies. A jurisdiction-specific retention schedule, object lifecycle policy, restore testing, and staging verification remain required before production use.

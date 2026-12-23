@@ -1,4 +1,6 @@
 import multer from "multer";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { createRedisRateLimitStore } from "../config/redis.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -14,6 +16,15 @@ const upload = multer({
   }
 });
 
+export const providerVerificationDocumentUploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.user?._id || "anonymous") + ":" + ipKeyGenerator(req.ip),
+  store: createRedisRateLimitStore("rate-limit:provider-verification-upload:"),
+  message: { success: false, message: "Too many document uploads. Please try again later." }
+});
 export const receiveProviderVerificationDocument = (req, res, next) => {
   upload.single("document")(req, res, (error) => {
     if (!error) return next();

@@ -111,7 +111,7 @@ export const scanAndStoreProviderDocument = async (buffer, { providerId, origina
 
   return {
     storageKey,
-    originalName: String(originalName || "verification-document").replace(/[\\/\\r\\n\\0]/g, "_").slice(0, 180),
+    originalName: String(originalName || "verification-document").replaceAll("/", "_").replaceAll("\\", "_").replaceAll("\r", "_").replaceAll("\n", "_").replaceAll("\0", "_").slice(0, 180),
     mimeType: detectedMimeType,
     size: buffer.length,
     sha256,

@@ -54,7 +54,7 @@ The product separates the customer-facing marketplace from provider operational 
 - Maintain service pricing and duration.
 - Publish weekly availability windows.
 - Review incoming bookings and perform permitted lifecycle transitions.
-- Submit business and credential details for admin verification; monitor approval, rejection, and expiry status.
+- Submit business and credential details plus scanned private PDF/JPEG/PNG evidence for admin verification; monitor approval, rejection, and expiry status. Evidence uploads require private S3-compatible storage and a reachable ClamAV scanner; the API fails closed until configured.
 - Review and approve or decline customer reschedule requests without losing the original appointment reservation.
 - Start and stop GPS sharing for eligible active bookings.
 - Review booking activity and earnings summary surfaces where available in the UI.
@@ -428,7 +428,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 - Playwright browser tests mock API responses; they do not prove live staging integration.
 - Redis Free resources are not suitable as durable production queue infrastructure; confirm persistence, capacity, and paid-plan cost before production use.
 - BullMQ outbox delivery is at-least-once at the server-side publish boundary; the durable inbox stores booking and reschedule history, but does not claim recipient-device acknowledgement.
-- Provider payouts, provider identity verification, mandatory MFA rollout and recovery, full observability, and multi-tenant business accounts remain roadmap items. Razorpay Test Mode implementation exists, but a real staging transaction/webhook run remains pending.
+- Provider payouts, expanded provider trust operations, full observability, and multi-tenant business accounts remain roadmap items. Provider identity metadata review and the private evidence upload/access workflow are implemented, but require private storage and malware-scanner configuration before uploads can be enabled in an environment. Razorpay Test Mode implementation exists, but a real staging transaction/webhook run remains pending.
 
 ## Documentation
 
@@ -445,6 +445,7 @@ The roadmap prioritizes dependable booking operations and trust before adding co
 - [Booking lifecycle and state transition model](docs/booking-lifecycle.md)
 - [Idempotency and retry guarantees](docs/idempotency-and-retries.md)
 - [Application threat model](docs/threat-model.md)
+- [Provider verification evidence security](docs/provider-verification-security.md)
 - [Contributor guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 
