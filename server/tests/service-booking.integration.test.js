@@ -253,7 +253,7 @@ describe("Service Booking API integration", () => {
     const AvailabilitySlot = (await import("../src/models/AvailabilitySlot.js")).default;
     const Booking = (await import("../src/models/Booking.js")).default;
     const slotMs = 15 * 60 * 1000;
-    const startAt = new Date(Math.ceil((Date.now() + 8 * 60 * 60 * 1000) / slotMs) * slotMs);
+    const startAt = new Date(Math.ceil((Date.now() + 72 * 60 * 60 * 1000) / slotMs) * slotMs);
     const endAt = new Date(startAt.getTime() + 30 * 60 * 1000);
 
     await request(app)
