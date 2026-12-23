@@ -1,0 +1,42 @@
+{
+  "name": "@service-booking/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand",
+    "test:staging": "node scripts/staging-smoke-test.js",
+    "test:payments": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand --runTestsByPath tests/razorpay-signatures.test.js"
+  },
+  "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.6.0",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.13.6",
+    "morgan": "^1.10.1",
+    "rate-limit-redis": "^6.0.2",
+    "redis": "^6.4.0",
+    "socket.io": "^4.8.1",
+    "zod": "^4.6.7",
+    "ioredis": "^6.2.0",
+    "bullmq": "^6.9.0"
+  },
+  "devDependencies": {
+    "jest": "^30.2.0",
+    "nodemon": "^3.1.10",
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.1.4",
+    "socket.io-client": "^4.8.1"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

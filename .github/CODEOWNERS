@@ -1,0 +1,13 @@
+# Repository owner for all paths
+* @matiur25580
+
+# Explicitly mark sensitive areas so ownership remains clear if defaults change.
+/server/src/controllers/ @matiur25580
+/server/src/middlewares/ @matiur25580
+/server/src/models/ @matiur25580
+/server/src/routes/ @matiur25580
+/server/src/utils/ @matiur25580
+/server/src/validators/ @matiur25580
+/.github/ @matiur25580
+/render.yaml @matiur25580
+/SECURITY.md @matiur25580
