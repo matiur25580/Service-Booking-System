@@ -295,7 +295,7 @@ describe("Service Booking API integration", () => {
     const customer = await User.findOne({ email: "customer@example.test" });
     const service = await Service.findById(serviceId);
     const slotMs = 15 * 60 * 1000;
-    const startAt = new Date(Math.ceil((Date.now() + 10 * 60 * 60 * 1000) / slotMs) * slotMs);
+    const startAt = new Date(Math.ceil((Date.now() + 48 * 60 * 60 * 1000) / slotMs) * slotMs);
     const endAt = new Date(startAt.getTime() + service.durationMinutes * 60 * 1000);
     const key = "transaction-rollback-booking-0001";
 
