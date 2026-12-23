@@ -69,6 +69,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 ## Known gaps
 
 - TOTP MFA is implemented for administrators who enroll; mandatory enrollment for every production admin, backup codes, and self-service recovery remain rollout gaps.
+- A password-change and password-recovery API flow is not currently exposed; when implemented, it must verify the current credential, increment `authVersion`, revoke all refresh-session families, and invalidate outstanding MFA challenges.
 - No independent penetration test or formal security assessment is claimed.
 - GitHub secret scanning, push protection, branch protection, and required reviews must be enabled and verified in repository settings.
 - Centralized security alerting and production incident drills remain operational prerequisites.
