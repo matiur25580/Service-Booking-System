@@ -56,7 +56,7 @@ test("retries a protected request once after refreshing an expired access token"
   const calls = await installSessionApi(page, "customer");
   await signIn(page);
   await page.getByRole("link", { name: "My bookings" }).click();
-  await expect(page).toHaveURL(/\\/account\\/bookings$/);
+  await expect(page).toHaveURL(new RegExp("/account/bookings$"));
   await expect(page.getByRole("heading", { name: "My bookings" })).toBeVisible();
   await expect(page.getByText("No bookings yet.")).toBeVisible();
   expect(calls.refresh).toBe(2);
