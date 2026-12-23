@@ -41,8 +41,23 @@ jobs:
         with:
           node-version: 20.19.0
 
-      - name: Install exact workspace dependencies from the committed lockfile
+      - name: Resolve patched security overrides into the lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Upload dependency override trial lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-override-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install exact workspace dependencies from the generated lockfile
         run: npm ci --no-audit --no-fund
+
+      - name: Verify resolved security package versions
+        run: npm ls glob minimatch
 
       - name: Audit installed dependency tree
         shell: bash
@@ -96,11 +111,12 @@ jobs:
           const reportPath = process.argv[2];
           const statusPath = process.argv[3];
           const raw = fs.readFileSync(reportPath, "utf8");
+          const jsonStart = raw.indexOf("{");
           let report;
           try {
-            report = JSON.parse(raw);
+            report = JSON.parse(raw.slice(jsonStart));
           } catch {
-            console.log("npm audit fix dry-run did not return JSON; see the uploaded raw report.");
+            console.log("npm audit fix dry-run did not return parseable JSON; see the uploaded raw report.");
             process.exit(0);
           }
           const summary = {
