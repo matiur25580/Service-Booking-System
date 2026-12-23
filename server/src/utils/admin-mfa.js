@@ -93,3 +93,15 @@ export const createAdminMfaProvisioningUri = (secret, email) => {
 
 export const hashAdminMfaChallenge = (token) =>
   crypto.createHash("sha256").update(token).digest("hex");
+
+export const generateAdminMfaRecoveryCodes = (count = 10) =>
+  Array.from({ length: count }, () => {
+    const value = crypto.randomBytes(8).toString("hex").toUpperCase();
+    return value.match(/.{1,4}/g).join("-");
+  });
+
+export const normalizeAdminMfaRecoveryCode = (code) =>
+  String(code || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+
+export const hashAdminMfaRecoveryCode = (code) =>
+  crypto.createHash("sha256").update(normalizeAdminMfaRecoveryCode(code)).digest("hex");
