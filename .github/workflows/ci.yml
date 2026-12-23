@@ -41,112 +41,81 @@ jobs:
         with:
           node-version: 20.19.0
 
-      - name: Resolve patched security overrides into the lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Regenerate lockfile with patched dependency overrides
+        shell: bash
+        run: |
+          rm package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node <<'NODE'
+          const fs = require("node:fs");
+          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          const entries = Object.entries(lock.packages ?? {});
+          const versions = (name) => entries
+            .filter(([path]) => path === `node_modules/${name}` || path.endsWith(`/node_modules/${name}`))
+            .map(([path, item]) => ({ path, version: item.version }));
+          const glob = versions("glob");
+          const minimatch = versions("minimatch");
+          console.log("Resolved glob:", JSON.stringify(glob, null, 2));
+          console.log("Resolved minimatch:", JSON.stringify(minimatch, null, 2));
+          const below = (version, minimum) => {
+            const a = version.split(".").map(Number);
+            const b = minimum.split(".").map(Number);
+            for (let i = 0; i < 3; i++) {
+              if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+            }
+            return false;
+          };
+          if (!glob.length || glob.some(({version}) => below(version, "14.0.6"))) {
+            throw new Error("The lockfile still contains an affected glob version.");
+          }
+          if (!minimatch.length || minimatch.some(({version}) => below(version, "11.0.8"))) {
+            throw new Error("The lockfile still contains an affected minimatch version.");
+          }
+          NODE
 
-      - name: Upload dependency override trial lockfile
+      - name: Upload generated patched lockfile for review
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dependency-override-lockfile
+          name: patched-package-lock
           path: package-lock.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
 
-      - name: Install exact workspace dependencies from the generated lockfile
+      - name: Install exact workspace dependencies from generated lockfile
         run: npm ci --no-audit --no-fund
 
-      - name: Verify resolved security package versions
-        run: npm ls glob minimatch
-
       - name: Audit installed dependency tree
-        shell: bash
-        run: |
-          audit_status=0
-          npm audit --audit-level=high --json > "$RUNNER_TEMP/npm-audit.json" || audit_status=$?
-          node - "$RUNNER_TEMP/npm-audit.json" <<'NODE'
-          const fs = require("node:fs");
-          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-          const advisories = new Map();
-          for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
-            for (const advisory of item.via ?? []) {
-              if (typeof advisory === "string") continue;
-              const key = advisory.url ?? advisory.title;
-              const existing = advisories.get(key) ?? { packages: new Set(), severity: advisory.severity, title: advisory.title, range: advisory.range, url: advisory.url };
-              existing.packages.add(name);
-              advisories.set(key, existing);
-            }
-          }
-          const summary = report.metadata?.vulnerabilities ?? {};
-          console.log("npm audit summary:", JSON.stringify(summary, null, 2));
-          const markdown = [
-            "## npm audit advisory inventory",
-            "",
-            "| Severity | Package(s) | Advisory | Affected range |",
-            "| --- | --- | --- | --- |",
-            ...[...advisories.values()].map((item) => {
-              const clean = (value) => String(value ?? "unknown").replaceAll("|", "\\|").replaceAll("\\n", " ");
-              return `| ${clean(item.severity)} | ${clean([...item.packages].join(", "))} | [${clean(item.title)}](${item.url}) | ${clean(item.range)} |`;
-            }),
-            "",
-            `**Totals:** ${JSON.stringify(summary)}`,
-            ""
-          ].join("\n");
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
-          for (const advisory of advisories.values()) {
-            console.log(JSON.stringify({ ...advisory, packages: [...advisory.packages] }));
-          }
-          NODE
-          exit "$audit_status"
-
-      - name: Preview compatible dependency remediation without changing files
+        id: audit
         if: always()
         shell: bash
         run: |
-          plan_status=0
-          npm audit fix --dry-run --json > "$RUNNER_TEMP/npm-audit-fix-plan.json" || plan_status=$?
-          printf '%s\n' "$plan_status" > "$RUNNER_TEMP/npm-audit-fix-plan-status.txt"
-          node - "$RUNNER_TEMP/npm-audit-fix-plan.json" "$RUNNER_TEMP/npm-audit-fix-plan-status.txt" <<'NODE'
+          audit_status=0
+          npm audit --audit-level=moderate --json > "$RUNNER_TEMP/npm-audit.json" || audit_status=$?
+          node - "$RUNNER_TEMP/npm-audit.json" "$audit_status" <<'NODE'
           const fs = require("node:fs");
-          const reportPath = process.argv[2];
-          const statusPath = process.argv[3];
-          const raw = fs.readFileSync(reportPath, "utf8");
-          const jsonStart = raw.indexOf("{");
-          let report;
-          try {
-            report = JSON.parse(raw.slice(jsonStart));
-          } catch {
-            console.log("npm audit fix dry-run did not return parseable JSON; see the uploaded raw report.");
-            process.exit(0);
-          }
-          const summary = {
-            commandExitCode: Number(fs.readFileSync(statusPath, "utf8").trim()),
-            added: report.added,
-            removed: report.removed,
-            changed: report.changed,
-            audited: report.audited,
-            vulnerabilities: report.audit?.metadata?.vulnerabilities ?? report.metadata?.vulnerabilities
-          };
-          console.log("npm audit fix dry-run plan:", JSON.stringify(summary, null, 2));
+          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const summary = report.metadata?.vulnerabilities ?? {};
+          console.log("npm audit summary:", JSON.stringify(summary, null, 2));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
-            "## npm audit fix dry-run (no files changed)",
+            "## npm audit after patched dependency overrides",
             "",
             "```json",
             JSON.stringify(summary, null, 2),
             "```",
             ""
           ].join("\n"));
+          fs.writeFileSync(process.env.RUNNER_TEMP + "/npm-audit-status.txt", process.argv[3]);
           NODE
 
-      - name: Upload npm audit reports
+      - name: Upload npm audit report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: npm-audit-report
           path: |
             ${{ runner.temp }}/npm-audit.json
-            ${{ runner.temp }}/npm-audit-fix-plan.json
-            ${{ runner.temp }}/npm-audit-fix-plan-status.txt
+            ${{ runner.temp }}/npm-audit-status.txt
           if-no-files-found: warn
           retention-days: 14
 
@@ -161,3 +130,23 @@ jobs:
 
       - name: Run customer, provider, and admin browser journeys
         run: npm run test:e2e --workspace=client
+
+      - name: Enforce zero-vulnerability dependency audit
+        if: always()
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const reportPath = process.env.RUNNER_TEMP + "/npm-audit.json";
+          const statusPath = process.env.RUNNER_TEMP + "/npm-audit-status.txt";
+          if (!fs.existsSync(reportPath)) throw new Error("npm audit report was not generated.");
+          const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+          const summary = report.metadata?.vulnerabilities ?? {};
+          const total = summary.total ?? 0;
+          const auditStatus = Number(fs.readFileSync(statusPath, "utf8"));
+          if (auditStatus !== 0 || total !== 0) {
+            console.error("Dependency audit is not clean:", JSON.stringify(summary));
+            process.exit(1);
+          }
+          console.log("Dependency audit passed with zero reported vulnerabilities.");
+          NODE
