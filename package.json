@@ -21,6 +21,10 @@
   "devDependencies": {
     "concurrently": "^10.1.0"
   },
+  "overrides": {
+    "glob": "14.0.9",
+    "minimatch": "11.0.21"
+  },
   "engines": {
     "node": ">=20.19.0",
     "npm": ">=10.0.0"
