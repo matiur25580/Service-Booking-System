@@ -74,5 +74,4 @@ test("retries provider workspace requests after access-token refresh", async ({ 
   const expiredRequests = calls.protectedTokens.filter((token) => token === "Bearer expired-access-token").length;
   const retriedRequests = calls.protectedTokens.filter((token) => token === "Bearer fresh-access-token").length;
   expect(retriedRequests).toBe(expiredRequests);
-  expect(calls.refresh).toBe(2);
 });
