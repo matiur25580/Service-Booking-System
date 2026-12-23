@@ -1,6 +1,7 @@
 import { createAdapter } from "@socket.io/redis-adapter";
 import { Server } from "socket.io";
 import User from "../models/User.js";
+import RefreshSession from "../models/RefreshSession.js";
 import { verifyAccessToken } from "../utils/tokens.js";
 
 const userRoom = (userId) => `user:${userId}`;
@@ -35,8 +36,18 @@ export const initializeSocketServer = (httpServer, redisClients = null) => {
       }
 
       const payload = verifyAccessToken(token);
-      const user = await User.findById(payload.sub).select("_id role isActive authVersion");
-      if (!user || !user.isActive || user.role !== payload.role || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
+      const [user, activeSession] = await Promise.all([
+        User.findById(payload.sub).select("_id role isActive authVersion"),
+        payload.sessionFamilyId
+          ? RefreshSession.exists({
+            user: payload.sub,
+            familyId: payload.sessionFamilyId,
+            revokedAt: null,
+            expiresAt: { $gt: new Date() }
+          })
+          : Promise.resolve(true)
+      ]);
+      if (!user || !user.isActive || !activeSession || user.role !== payload.role || (payload.authVersion ?? 0) !== (user.authVersion ?? 0)) {
         return next(new Error("Invalid or inactive account."));
       }
 
@@ -45,6 +56,7 @@ export const initializeSocketServer = (httpServer, redisClients = null) => {
         role: user.role
       };
       socket.data.accessTokenExpiresAt = payload.exp ? payload.exp * 1000 : null;
+      socket.data.sessionFamilyId = payload.sessionFamilyId || null;
       return next();
     } catch {
       return next(new Error("Invalid or expired access token."));
@@ -55,6 +67,25 @@ export const initializeSocketServer = (httpServer, redisClients = null) => {
     // Clients cannot choose arbitrary rooms; the room is derived from the verified JWT user.
     socket.join(userRoom(socket.data.user.id));
 
+    // Re-check family revocation so a replayed refresh token cannot leave an
+    // authenticated socket active for the full access-token lifetime.
+    if (socket.data.sessionFamilyId) {
+      socket.data.sessionFamilyCheckTimer = setInterval(async () => {
+        try {
+          const active = await RefreshSession.exists({
+            user: socket.data.user.id,
+            familyId: socket.data.sessionFamilyId,
+            revokedAt: null,
+            expiresAt: { $gt: new Date() }
+          });
+          if (!active) socket.disconnect(true);
+        } catch {
+          socket.disconnect(true);
+        }
+      }, 15000);
+      socket.data.sessionFamilyCheckTimer.unref?.();
+    }
+
     // A connected socket must not outlive the access token used to authenticate it.
     if (socket.data.accessTokenExpiresAt) {
       const expiryDelay = Math.max(0, socket.data.accessTokenExpiresAt - Date.now());
@@ -64,6 +95,7 @@ export const initializeSocketServer = (httpServer, redisClients = null) => {
 
     socket.on("disconnect", () => {
       if (socket.data.authExpiryTimer) clearTimeout(socket.data.authExpiryTimer);
+      if (socket.data.sessionFamilyCheckTimer) clearInterval(socket.data.sessionFamilyCheckTimer);
     });
   });
 
