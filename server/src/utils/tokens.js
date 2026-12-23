@@ -6,8 +6,8 @@ const accessSecret = () => {
   return process.env.JWT_ACCESS_SECRET;
 };
 
-export const createAccessToken = (user) => jwt.sign(
-  { sub: user._id.toString(), role: user.role, authVersion: user.authVersion || 0 },
+export const createAccessToken = (user, sessionFamilyId) => jwt.sign(
+  { sub: user._id.toString(), role: user.role, authVersion: user.authVersion || 0, ...(sessionFamilyId ? { sessionFamilyId } : {}) },
   accessSecret(),
   { expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || "15m", issuer: "service-booking-api", audience: "service-booking-client" }
 );
