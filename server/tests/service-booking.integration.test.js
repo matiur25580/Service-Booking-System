@@ -49,6 +49,7 @@ describe("Service Booking API integration", () => {
       .expect(201);
 
     customerToken = customerRegistration.body.data.accessToken;
+    const oldRefreshCookie = customerRegistration.headers["set-cookie"][0].split(";")[0];
     const refreshResponse = await request(app)
       .post("/api/v1/auth/refresh")
       .set("Origin", process.env.CLIENT_URL)
