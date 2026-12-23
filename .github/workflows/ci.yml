@@ -45,7 +45,21 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Audit installed dependency tree
-        run: npm audit --audit-level=high
+        shell: bash
+        run: |
+          audit_status=0
+          npm audit --audit-level=high --json > "$RUNNER_TEMP/npm-audit.json" || audit_status=$?
+          node - "$RUNNER_TEMP/npm-audit.json" <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const advisories = new Map();
+          for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+            for (const advisory of item via ?? []) advisories.set(advisory.url ?? advisory.title, { name, severity: advisory.severity, title: advisory.title, range: advisory.range, url: advisory.url });
+          }
+          console.log("npm audit summary:", JSON.stringify(report.metadata?.vulnerabilities ?? {}, null, 2));
+          for (const advisory of advisories.values()) console.log(JSON.stringify(advisory));
+          NODE
+          exit "$audit_status"
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
