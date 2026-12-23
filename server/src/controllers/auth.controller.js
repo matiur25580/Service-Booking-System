@@ -308,6 +308,15 @@ export const refresh = asyncHandler(async (req, res) => {
             { $set: { revokedAt: now } },
             { session: transaction }
           );
+          if (!reusedSession.familyId) {
+            // Legacy access JWTs were not bound to a family, so invalidate
+            // every pre-migration access token for this account as well.
+            await User.updateOne(
+              { _id: reusedSession.user },
+              { $inc: { authVersion: 1 } },
+              { session: transaction }
+            );
+          }
           outcome = { type: "replay" };
         } else {
           outcome = { type: "invalid" };
