@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { apiRequest } from "../../lib/api";
+import { apiRequest, refreshAccessSession, setApiSession, subscribeToApiSession } from "../../lib/api";
 import { setRealtimeAccessToken } from "../../lib/realtime-session";
 
 const AuthContext = createContext(null);
@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
   const applySession = useCallback((session) => {
     setUser(session.user);
     setAccessToken(session.accessToken);
+    setApiSession(session);
     setRealtimeAccessToken(session.accessToken);
     setStatus("authenticated");
   }, []);
@@ -21,20 +22,34 @@ export function AuthProvider({ children }) {
   const clearSession = useCallback(() => {
     setUser(null);
     setAccessToken(null);
+    setApiSession(null);
     setRealtimeAccessToken(null);
     setStatus("unauthenticated");
   }, []);
 
   const refreshSession = useCallback(async () => {
-    try {
-      const result = await apiRequest("/auth/refresh", { method: "POST" });
-      applySession(result.data);
-      return result.data;
-    } catch (error) {
-      clearSession();
-      return null;
+    const session = await refreshAccessSession();
+    if (session) {
+      applySession(session);
+      return session;
     }
+    clearSession();
+    return null;
   }, [applySession, clearSession]);
+
+  useEffect(() => subscribeToApiSession((session) => {
+    if (session) {
+      setUser(session.user);
+      setAccessToken(session.accessToken);
+      setRealtimeAccessToken(session.accessToken);
+      setStatus("authenticated");
+    } else {
+      setUser(null);
+      setAccessToken(null);
+      setRealtimeAccessToken(null);
+      setStatus("unauthenticated");
+    }
+  }), []);
 
   useEffect(() => {
     refreshSession();
