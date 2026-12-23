@@ -17,6 +17,8 @@ import {
   encryptAdminMfaSecret,
   generateAdminMfaSecret,
   hashAdminMfaChallenge,
+  hashAdminMfaRecoveryCode,
+  generateAdminMfaRecoveryCodes,
   verifyAdminTotp
 } from "../utils/admin-mfa.js";
 
@@ -90,15 +92,17 @@ export const login = asyncHandler(async (req, res) => {
   if (!user.isActive) {
     return res.status(403).json({ success: false, message: "This account is inactive." });
   }
-  if (user.role === "admin" && user.adminMfaEnabledAt) {
+
+  if (user.role === "admin") {
     const challengeToken = createAdminMfaChallengeToken(user._id);
     await User.updateOne(
-      { _id: user._id },
+      { _id: user._id, isActive: true, role: "admin" },
       { $set: { adminMfaChallengeHash: hashAdminMfaChallenge(challengeToken) } }
     );
     return res.status(200).json({
       success: true,
       mfaRequired: true,
+      mfaEnrollmentRequired: !user.adminMfaEnabledAt,
       data: { challengeToken, expiresInSeconds: 300 }
     });
   }
@@ -231,44 +235,253 @@ export const verifyAdminMfaLogin = asyncHandler(async (req, res) => {
   } catch {
     return res.status(401).json({ success: false, message: "MFA challenge is invalid or expired." });
   }
-
   const user = await User.findById(challenge.sub)
-    .select("+adminMfaSecretEncrypted +adminMfaChallengeHash");
-  if (!user || user.role !== "admin" || !user.isActive
-    || !user.adminMfaEnabledAt || !user.adminMfaSecretEncrypted) {
+    .select("+adminMfaSecretEncrypted +adminMfaChallengeHash +adminMfaRecoveryCodeHashes");
+  const challengeHash = hashAdminMfaChallenge(req.validated.body.challengeToken);
+  if (!user || user.role !== "admin" || !user.isActive || !user.adminMfaEnabledAt
+    || !user.adminMfaSecretEncrypted || user.adminMfaChallengeHash !== challengeHash) {
     return res.status(401).json({ success: false, message: "MFA challenge is invalid or expired." });
   }
 
-  const secret = decryptAdminMfaSecret(user.adminMfaSecretEncrypted);
-  const verifiedStep = verifyAdminTotp(secret, req.validated.body.code);
-  if (verifiedStep === null) {
-    return res.status(401).json({ success: false, message: "Authenticator code is invalid." });
+  let authenticatedUser = null;
+  let recoveryCodeUsed = false;
+  if (req.validated.body.recoveryCode) {
+    const recoveryHash = hashAdminMfaRecoveryCode(req.validated.body.recoveryCode);
+    authenticatedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        role: "admin",
+        isActive: true,
+        adminMfaEnabledAt: { $ne: null },
+        adminMfaChallengeHash: challengeHash,
+        adminMfaRecoveryCodeHashes: recoveryHash
+      },
+      {
+        $pull: { adminMfaRecoveryCodeHashes: recoveryHash },
+        $set: { adminMfaChallengeHash: null }
+      },
+      { new: true }
+    );
+    recoveryCodeUsed = Boolean(authenticatedUser);
+    if (authenticatedUser) {
+      await AdminAuditLog.create({
+        actor: user._id,
+        action: "admin.mfa_recovery_code_used",
+        targetType: "User",
+        targetId: user._id,
+        metadata: { remainingRecoveryCodes: authenticatedUser.adminMfaRecoveryCodeHashes?.length ?? 0 }
+      });
+    }
+  } else {
+    const secret = decryptAdminMfaSecret(user.adminMfaSecretEncrypted);
+    const verifiedStep = verifyAdminTotp(secret, req.validated.body.code);
+    if (verifiedStep !== null) {
+      authenticatedUser = await User.findOneAndUpdate(
+        {
+          _id: user._id,
+          role: "admin",
+          isActive: true,
+          adminMfaEnabledAt: { $ne: null },
+          adminMfaChallengeHash: challengeHash,
+          adminMfaLastUsedStep: { $lt: verifiedStep }
+        },
+        { $set: { adminMfaChallengeHash: null, adminMfaLastUsedStep: verifiedStep } },
+        { new: true }
+      );
+    }
   }
 
-  const authenticatedUser = await User.findOneAndUpdate(
-    {
-      _id: user._id,
-      role: "admin",
-      isActive: true,
-      adminMfaEnabledAt: { $ne: null },
-      adminMfaChallengeHash: hashAdminMfaChallenge(req.validated.body.challengeToken),
-      adminMfaLastUsedStep: { $lt: verifiedStep }
-    },
-    {
-      $set: { adminMfaChallengeHash: null, adminMfaLastUsedStep: verifiedStep }
-    },
-    { new: true }
-  );
   if (!authenticatedUser) {
-    return res.status(401).json({ success: false, message: "MFA challenge or authenticator code has already been used." });
+    return res.status(401).json({
+      success: false,
+      message: "Authenticator or recovery code is invalid, expired, or has already been used."
+    });
   }
-
   const { refreshToken, accessToken } = await issueSession(authenticatedUser, req);
   res.cookie("refreshToken", refreshToken, cookieOptions());
   return res.status(200).json({
     success: true,
-    message: "Administrator login successful.",
+    message: recoveryCodeUsed ? "Administrator login successful using a recovery code." : "Administrator login successful.",
     data: { user: publicUser(authenticatedUser), accessToken }
+  });
+});
+
+export const beginAdminMfaSetup = asyncHandler(async (req, res) => {
+  let challenge;
+  try {
+    challenge = verifyAdminMfaChallengeToken(req.validated.body.challengeToken);
+  } catch {
+    return res.status(401).json({ success: false, message: "Administrator setup challenge is invalid or expired." });
+  }
+  const user = await User.findById(challenge.sub)
+    .select("+password +adminMfaChallengeHash");
+  if (!user || user.role !== "admin" || !user.isActive
+    || user.adminMfaChallengeHash !== hashAdminMfaChallenge(req.validated.body.challengeToken)) {
+    return res.status(401).json({ success: false, message: "Administrator setup challenge is invalid or expired." });
+  }
+  if (user.adminMfaEnabledAt) {
+    return res.status(409).json({ success: false, message: "Administrator MFA is already enabled." });
+  }
+  if (!(await user.comparePassword(req.validated.body.password))) {
+    return res.status(401).json({ success: false, message: "Password confirmation failed." });
+  }
+
+  const secret = generateAdminMfaSecret();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  const updated = await User.updateOne(
+    { _id: user._id, role: "admin", isActive: true, adminMfaEnabledAt: null,
+      adminMfaChallengeHash: hashAdminMfaChallenge(req.validated.body.challengeToken) },
+    { $set: {
+      adminMfaPendingSecretEncrypted: encryptAdminMfaSecret(secret),
+      adminMfaPendingExpiresAt: expiresAt
+    } }
+  );
+  if (!updated.modifiedCount) {
+    return res.status(409).json({ success: false, message: "Administrator setup challenge changed. Sign in again." });
+  }
+  return res.status(200).json({
+    success: true,
+    message: "Add this authenticator to your app, then confirm with a current code.",
+    data: { secret, provisioningUri: createAdminMfaProvisioningUri(secret, user.email), expiresAt }
+  });
+});
+
+export const confirmAdminMfaSetup = asyncHandler(async (req, res) => {
+  let challenge;
+  try {
+    challenge = verifyAdminMfaChallengeToken(req.validated.body.challengeToken);
+  } catch {
+    return res.status(401).json({ success: false, message: "Administrator setup challenge is invalid or expired." });
+  }
+  const user = await User.findById(challenge.sub)
+    .select("+password +adminMfaChallengeHash +adminMfaPendingSecretEncrypted");
+  if (!user || user.role !== "admin" || !user.isActive
+    || user.adminMfaChallengeHash !== hashAdminMfaChallenge(req.validated.body.challengeToken)) {
+    return res.status(401).json({ success: false, message: "Administrator setup challenge is invalid or expired." });
+  }
+  if (!(await user.comparePassword(req.validated.body.password))) {
+    return res.status(401).json({ success: false, message: "Password confirmation failed." });
+  }
+  if (user.adminMfaEnabledAt || !user.adminMfaPendingSecretEncrypted
+    || !user.adminMfaPendingExpiresAt || user.adminMfaPendingExpiresAt <= new Date()) {
+    return res.status(409).json({ success: false, message: "MFA setup has expired or is no longer valid. Sign in again." });
+  }
+
+  const secret = decryptAdminMfaSecret(user.adminMfaPendingSecretEncrypted);
+  const verifiedStep = verifyAdminTotp(secret, req.validated.body.code);
+  if (verifiedStep === null) {
+    return res.status(400).json({ success: false, message: "The authenticator code is invalid or expired." });
+  }
+  const recoveryCodes = generateAdminMfaRecoveryCodes();
+  const recoveryCodeHashes = recoveryCodes.map(hashAdminMfaRecoveryCode);
+  const now = new Date();
+  const transaction = await mongoose.startSession();
+  let enabledUser = null;
+  try {
+    await transaction.withTransaction(async () => {
+      enabledUser = await User.findOneAndUpdate(
+        {
+          _id: user._id,
+          role: "admin",
+          isActive: true,
+          adminMfaEnabledAt: null,
+          adminMfaChallengeHash: hashAdminMfaChallenge(req.validated.body.challengeToken),
+          adminMfaPendingSecretEncrypted: user.adminMfaPendingSecretEncrypted,
+          adminMfaPendingExpiresAt: { $gt: now },
+          adminMfaLastUsedStep: { $lt: verifiedStep }
+        },
+        {
+          $set: {
+            adminMfaSecretEncrypted: user.adminMfaPendingSecretEncrypted,
+            adminMfaEnabledAt: now,
+            adminMfaLastUsedStep: verifiedStep,
+            adminMfaRecoveryCodeHashes: recoveryCodeHashes,
+            adminMfaChallengeHash: null
+          },
+          $unset: { adminMfaPendingSecretEncrypted: 1, adminMfaPendingExpiresAt: 1 },
+          $inc: { authVersion: 1 }
+        },
+        { new: true, session: transaction }
+      );
+      if (!enabledUser) throw new Error("MFA_SETUP_CONFLICT");
+      await AdminAuditLog.create([{
+        actor: user._id,
+        action: "admin.mfa_enabled",
+        targetType: "User",
+        targetId: user._id,
+        metadata: { method: "totp", recoveryCodesIssued: recoveryCodes.length }
+      }], { session: transaction });
+      await RefreshSession.updateMany(
+        { user: user._id, revokedAt: null },
+        { $set: { revokedAt: now } },
+        { session: transaction }
+      );
+    });
+  } catch (error) {
+    if (error.message === "MFA_SETUP_CONFLICT") {
+      return res.status(409).json({ success: false, message: "MFA setup changed. Sign in again." });
+    }
+    throw error;
+  } finally {
+    await transaction.endSession();
+  }
+
+  const { refreshToken, accessToken } = await issueSession(enabledUser, req);
+  res.cookie("refreshToken", refreshToken, cookieOptions());
+  return res.status(200).json({
+    success: true,
+    message: "Administrator MFA is enabled. Save these recovery codes now; they are shown only once.",
+    data: { user: publicUser(enabledUser), accessToken, recoveryCodes }
+  });
+});
+
+export const rotateAdminMfaRecoveryCodes = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id)
+    .select("+password +adminMfaSecretEncrypted");
+  if (!user || user.role !== "admin" || !user.isActive || !user.adminMfaEnabledAt) {
+    return res.status(403).json({ success: false, message: "Enabled administrator MFA is required." });
+  }
+  if (!(await user.comparePassword(req.validated.body.password))) {
+    return res.status(401).json({ success: false, message: "Password confirmation failed." });
+  }
+  const secret = decryptAdminMfaSecret(user.adminMfaSecretEncrypted);
+  const verifiedStep = verifyAdminTotp(secret, req.validated.body.code);
+  if (verifiedStep === null || verifiedStep <= user.adminMfaLastUsedStep) {
+    return res.status(401).json({ success: false, message: "Authenticator code is invalid or has already been used." });
+  }
+
+  const recoveryCodes = generateAdminMfaRecoveryCodes();
+  const recoveryCodeHashes = recoveryCodes.map(hashAdminMfaRecoveryCode);
+  const session = await mongoose.startSession();
+  let rotated;
+  try {
+    await session.withTransaction(async () => {
+      rotated = await User.updateOne(
+        { _id: user._id, adminMfaEnabledAt: { $ne: null }, adminMfaLastUsedStep: { $lt: verifiedStep } },
+        { $set: { adminMfaRecoveryCodeHashes: recoveryCodeHashes, adminMfaLastUsedStep: verifiedStep } },
+        { session }
+      );
+      if (!rotated.modifiedCount) throw new Error("MFA_RECOVERY_ROTATION_CONFLICT");
+      await AdminAuditLog.create([{
+        actor: user._id,
+        action: "admin.mfa_recovery_codes_rotated",
+        targetType: "User",
+        targetId: user._id,
+        metadata: { recoveryCodesIssued: recoveryCodes.length }
+      }], { session });
+    });
+  } catch (error) {
+    if (error.message === "MFA_RECOVERY_ROTATION_CONFLICT") {
+      return res.status(409).json({ success: false, message: "Recovery codes changed. Request a new authenticator code and try again." });
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+  return res.status(200).json({
+    success: true,
+    message: "Recovery codes rotated. Previous codes are no longer valid; save this set now.",
+    data: { recoveryCodes }
   });
 });
 
