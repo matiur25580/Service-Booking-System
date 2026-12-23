@@ -154,8 +154,10 @@ describe("Service Booking API integration", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .expect(200)
       .then((response) => {
-        expect(response.body.data.logs).toHaveLength(1);
-        expect(response.body.data.logs[0].action).toBe("service.approved");
+        const moderationLogs = response.body.data.logs.filter((entry) => entry.action === "service.approved");
+        expect(moderationLogs).toHaveLength(1);
+        expect(moderationLogs[0].action).toBe("service.approved");
+        expect(response.body.data.logs.some((entry) => entry.action === "admin.mfa_enabled")).toBe(true);
       });
 
     const slotMs = 15 * 60 * 1000;
