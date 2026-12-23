@@ -1,4 +1,4 @@
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { createRedisRateLimitStore } from "../config/redis.js";
 
 const createAuthLimiter = (limit, message, prefix) => rateLimit({
@@ -6,6 +6,12 @@ const createAuthLimiter = (limit, message, prefix) => rateLimit({
   limit,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    const ip = ipKeyGenerator(req.ip);
+    return process.env.NODE_ENV === "test"
+      ? `${process.env.AUTH_RATE_LIMIT_TEST_NAMESPACE || "jest"}:${ip}`
+      : ip;
+  },
   store: createRedisRateLimitStore(prefix),
   message: { success: false, message },
   handler: (req, res, next, options) => {
