@@ -19,6 +19,12 @@ export const loginRateLimiter = createAuthLimiter(
   "rate-limit:auth:login:"
 );
 
+export const adminMfaRateLimiter = createAuthLimiter(
+  10,
+  "Too many administrator MFA attempts. Please try again in 15 minutes.",
+  "rate-limit:auth:admin-mfa:"
+);
+
 export const registrationRateLimiter = createAuthLimiter(
   5,
   "Too many registration attempts. Please try again in 15 minutes.",
