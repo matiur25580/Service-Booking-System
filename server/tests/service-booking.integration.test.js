@@ -19,6 +19,7 @@ describe("Service Booking API integration", () => {
 
   beforeAll(async () => {
     process.env.CLIENT_URL = "http://localhost:3000";
+    process.env.AUTH_RATE_LIMIT_TEST_NAMESPACE = "service-booking-integration";
     process.env.JWT_ACCESS_SECRET = "integration-test-secret-that-is-long-enough-for-hmac";
     process.env.ADMIN_MFA_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
