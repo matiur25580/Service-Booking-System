@@ -938,7 +938,7 @@ describe("Service Booking API integration", () => {
 
       const rawBody = JSON.stringify({
         event: "refund.processed",
-        payload: { refund: { entity: { id: refundId, payment_id: paymentId, status: "processed" } } }
+        payload: { refund: { entity: { id: refundId, payment_id: paymentId, amount: 85000, currency: "INR", status: "processed" } } }
       });
       const webhookSignature = createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET)
         .update(Buffer.from(rawBody))

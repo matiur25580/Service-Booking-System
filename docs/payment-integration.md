@@ -117,3 +117,17 @@ npm run test --workspace=server
 - There is no provider payout, split settlement, platform commission, tax invoice, or settlement reconciliation implementation.
 - The UI exposes customer checkout and basic payment/refund state; it is not a complete finance operations console.
 - Obtain legal/accounting review of cancellation terms, refund communications, gateway fees, taxes, and customer disclosures before live transactions.
+
+
+## Refund webhook integrity hardening
+
+The webhook receiver now validates every matched refund against the stored payment before changing financial state:
+
+- The refund must reference the exact stored Razorpay payment ID.
+- The refund amount must equal the captured payment amount in paise; partial, inflated, or malformed amounts are rejected.
+- The refund currency must match the stored payment currency.
+- Only Razorpay refund states `pending`, `processed`, and `failed` are accepted.
+- A different refund ID cannot replace an active refund record. A new ID is allowed only after the previous attempt is explicitly marked failed.
+- The payment update is conditional on the payment still being in `refund_pending` or already `refunded`. An unmatched state transition fails the webhook so the provider can retry instead of silently acknowledging a financial inconsistency.
+
+Automated unit coverage verifies valid full refunds and rejects mismatched payment IDs, partial/inflated amounts, currency mismatches, unsupported states, missing refund IDs, and conflicting active refund IDs. These deterministic tests do not replace a real Razorpay Test Mode transaction and webhook delivery.
