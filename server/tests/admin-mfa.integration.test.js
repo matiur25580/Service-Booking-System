@@ -52,6 +52,28 @@ describe("Mandatory administrator MFA and recovery codes", () => {
     expect(login.body.data.accessToken).toBeUndefined();
     expect(login.headers["set-cookie"]).toBeUndefined();
 
+    const { createAccessToken, createRefreshToken, hashRefreshToken } = await import("../src/utils/tokens.js");
+    const RefreshSession = (await import("../src/models/RefreshSession.js")).default;
+    const legacyAccessToken = createAccessToken(admin);
+    await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${legacyAccessToken}`)
+      .expect(401);
+
+    const legacyRefreshToken = createRefreshToken();
+    await RefreshSession.create({
+      user: admin._id,
+      tokenHash: hashRefreshToken(legacyRefreshToken),
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+    });
+    await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Origin", process.env.CLIENT_URL)
+      .set("Cookie", `refreshToken=${legacyRefreshToken}`)
+      .expect(401);
+    const revokedLegacySession = await RefreshSession.findOne({ tokenHash: hashRefreshToken(legacyRefreshToken) });
+    expect(revokedLegacySession.revokedAt).toBeTruthy();
+
     const challengeToken = login.body.data.challengeToken;
     await request(app)
       .post("/api/v1/auth/admin/mfa/setup")
