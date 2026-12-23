@@ -50,7 +50,7 @@ test("administrator login requires a valid authenticator challenge", async ({ pa
 
   await expect(page.getByText(/Password verified/i)).toBeVisible();
   await page.getByLabel("Authenticator code").fill("000000");
-  await page.getByRole("button", { name: "Verify code" }).click();
+  await page.getByRole("button", { name: "Verify sign-in" }).click();
   await expect(page.getByText("Authenticator code is invalid.", { exact: true })).toBeVisible();
 
   await page.getByLabel("Authenticator code").fill("123456");
@@ -126,7 +126,7 @@ test("first administrator login must enroll MFA and save one-time recovery codes
 
   await expect(page.getByText(/must enable authenticator-based MFA/i)).toBeVisible();
   await page.getByRole("button", { name: "Set up authenticator" }).click();
-  await expect(page.getByText("JBSWY3DPEHPK3PXP")).toBeVisible();
+  await expect(page.getByText("JBSWY3DPEHPK3PXP", { exact: true })).toBeVisible();
   await page.getByLabel("Current 6-digit authenticator code").fill("123456");
   await page.getByRole("button", { name: "Enable MFA and generate recovery codes" }).click();
 
