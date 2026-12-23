@@ -73,22 +73,6 @@ jobs:
           }
           NODE
 
-      - name: Commit the lockfile validated by this CI run
-        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          HEAD_BRANCH: ${{ github.head_ref }}
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "The committed lockfile already matches the validated dependency graph."
-            exit 0
-          fi
-          git commit -m "chore(deps): lock patched glob and minimatch versions"
-          git push origin "HEAD:$HEAD_BRANCH"
-
       - name: Upload generated patched lockfile for review
         if: always()
         uses: actions/upload-artifact@v4
@@ -166,3 +150,19 @@ jobs:
           }
           console.log("Dependency audit passed with zero reported vulnerabilities.");
           NODE
+
+      - name: Commit the lockfile validated by this CI run
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "The committed lockfile already matches the validated dependency graph."
+            exit 0
+          fi
+          git commit -m "chore(deps): lock patched glob and minimatch versions"
+          git push origin "HEAD:$HEAD_BRANCH"
