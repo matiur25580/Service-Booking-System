@@ -96,7 +96,7 @@ export const hashAdminMfaChallenge = (token) =>
 
 export const generateAdminMfaRecoveryCodes = (count = 10) =>
   Array.from({ length: count }, () => {
-    const value = crypto.randomBytes(8).toString("hex").toUpperCase();
+    const value = crypto.randomBytes(12).toString("hex").toUpperCase();
     return value.match(/.{1,4}/g).join("-");
   });
 
