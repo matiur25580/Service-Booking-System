@@ -12,6 +12,8 @@ const NO_REFRESH_PATHS = new Set([
 
 let currentSession = null;
 let refreshPromise = null;
+let bootstrapPromise = null;
+let bootstrapAttempted = false;
 let sessionChannel = null;
 const sessionListeners = new Set();
 
@@ -74,7 +76,16 @@ async function performRefresh(observedToken) {
 // Refreshes are single-flight within a tab and coordinated across tabs with
 // the Web Locks API. BroadcastChannel shares the newly issued short-lived
 // access token so waiting tabs do not rotate the same HttpOnly cookie again.
-export function refreshAccessSession() {
+export function refreshAccessSession({ force = false } = {}) {
+  if (!force) {
+    if (currentSession?.accessToken) return Promise.resolve(currentSession);
+    if (bootstrapPromise) return bootstrapPromise;
+    // React Strict Mode may mount the provider effects twice in development.
+    // A failed cookie bootstrap must not rotate the same refresh cookie twice.
+    if (bootstrapAttempted) return Promise.resolve(null);
+    bootstrapAttempted = true;
+  }
+
   if (refreshPromise) return refreshPromise;
 
   const observedToken = currentSession?.accessToken || null;
@@ -87,7 +98,9 @@ export function refreshAccessSession() {
 
   refreshPromise = refresh().finally(() => {
     refreshPromise = null;
+    if (bootstrapPromise === refreshPromise) bootstrapPromise = null;
   });
+  if (!force) bootstrapPromise = refreshPromise;
   return refreshPromise;
 }
 
@@ -106,7 +119,7 @@ export async function apiRequest(path, { token, headers, ...options } = {}) {
 
   let response = await send(requestToken);
   if (response.status === 401 && requestToken && !NO_REFRESH_PATHS.has(path)) {
-    const refreshedSession = await refreshAccessSession();
+    const refreshedSession = await refreshAccessSession({ force: true });
     if (refreshedSession?.accessToken) {
       response = await send(refreshedSession.accessToken);
     }
