@@ -21,7 +21,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 | Anonymous browser | Untrusted | Public endpoint rate limits, strict validation, safe errors |
 | Authenticated customer | Limited | Customer role checks and booking ownership |
 | Authenticated provider | Limited | Provider role checks and assigned-resource ownership |
-| Administrator | Privileged | Trusted provisioning, least privilege, encrypted TOTP MFA for enrolled admins; mandatory enrollment and recovery process remain release gates |
+| Administrator | Privileged | Trusted provisioning, least privilege, mandatory encrypted TOTP MFA, single-use hashed recovery codes, re-authenticated recovery-code rotation, and one-time challenges |
 | Express API | Trusted enforcement boundary | Authentication, authorization, validation, business invariants |
 | MongoDB | Authoritative state store | Transactions, unique indexes, least-privilege credentials, backups |
 | Redis / BullMQ | Supporting infrastructure | Private networking, access controls, bounded retries, recovery |
@@ -33,7 +33,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 | Threat | Potential impact | Existing controls / required verification |
 | --- | --- | --- |
 | Credential stuffing or brute force | Account takeover | Login rate limits; verify shared Redis behavior and tune thresholds |
-| Administrator password compromise | Privileged platform takeover | TOTP challenge after password for enrolled admins, encrypted TOTP secret, one-time short-lived challenge, replay prevention; enforce enrollment for all production admins and document recovery |
+| Administrator password compromise | Privileged platform takeover | Mandatory TOTP challenge after password for every admin; un-enrolled and legacy admin sessions are blocked, TOTP secrets are encrypted, recovery codes are hashed and single-use, rotation requires password plus fresh TOTP, and recovery events are audited |
 | Refresh-token theft or replay | Session takeover | Hashed refresh tokens, transactional rotation, per-device family IDs, family-wide revocation on replay, access-token binding to an active family, and periodic Socket.IO family checks; test replay, logout, device isolation, and concurrent client refresh behavior |
 | Cross-role or IDOR access | Exposure or mutation of another user's data | Backend role and ownership checks; maintain negative authorization tests for every resource |
 | Concurrent booking race | Double booking or lost availability | Transactional slot reservation and unique indexes; run concurrent conflict and rollback tests |
@@ -68,7 +68,7 @@ This document records the principal trust boundaries and abuse cases for the Ser
 
 ## Known gaps
 
-- TOTP MFA is implemented for administrators who enroll; mandatory enrollment for every production admin, backup codes, and self-service recovery remain rollout gaps.
+- Mandatory administrator MFA is enforced at login and by access-token middleware; first-login enrollment is challenge-bound, TOTP secrets are encrypted, ten recovery codes are hash-stored and single-use, and rotation requires password plus a fresh TOTP. Trusted-operator identity verification and a documented manual recovery runbook remain operational prerequisites for an admin who loses both factors; no self-service reset endpoint exists.
 - A password-change and password-recovery API flow is not currently exposed; when implemented, it must verify the current credential, increment `authVersion`, revoke all refresh-session families, and invalidate outstanding MFA challenges.
 - No independent penetration test or formal security assessment is claimed.
 - GitHub secret scanning, push protection, branch protection, and required reviews must be enabled and verified in repository settings.
