@@ -22,16 +22,16 @@ import {
   adminMfaSetupConfirmationSchema,
   adminMfaRecoveryRotationSchema
 } from "../validators/auth.validators.js";
-import { loginRateLimiter, registrationRateLimiter, refreshRateLimiter } from "../middlewares/auth-rate-limit.js";
+import { adminMfaRateLimiter, loginRateLimiter, registrationRateLimiter, refreshRateLimiter } from "../middlewares/auth-rate-limit.js";
 
 const router = Router();
 
 router.post("/register", registrationRateLimiter, validate(registerSchema), register);
 router.post("/login", loginRateLimiter, validate(loginSchema), login);
-router.post("/admin/mfa/verify", loginRateLimiter, requireTrustedOrigin, validate(adminMfaLoginSchema), verifyAdminMfaLogin);
-router.post("/admin/mfa/setup", loginRateLimiter, validate(adminMfaSetupSchema), beginAdminMfaSetup);
-router.post("/admin/mfa/setup/confirm", loginRateLimiter, validate(adminMfaSetupConfirmationSchema), confirmAdminMfaSetup);
-router.post("/admin/mfa/recovery-codes/rotate", authenticate, authorize("admin"), validate(adminMfaRecoveryRotationSchema), rotateAdminMfaRecoveryCodes);
+router.post("/admin/mfa/verify", adminMfaRateLimiter, requireTrustedOrigin, validate(adminMfaLoginSchema), verifyAdminMfaLogin);
+router.post("/admin/mfa/setup", adminMfaRateLimiter, validate(adminMfaSetupSchema), beginAdminMfaSetup);
+router.post("/admin/mfa/setup/confirm", adminMfaRateLimiter, validate(adminMfaSetupConfirmationSchema), confirmAdminMfaSetup);
+router.post("/admin/mfa/recovery-codes/rotate", adminMfaRateLimiter, authenticate, authorize("admin"), validate(adminMfaRecoveryRotationSchema), rotateAdminMfaRecoveryCodes);
 router.post("/refresh", refreshRateLimiter, requireTrustedOrigin, refresh);
 router.post("/logout", requireTrustedOrigin, logout);
 router.get("/me", authenticate, getCurrentUser);
