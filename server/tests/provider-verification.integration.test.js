@@ -13,6 +13,7 @@ describe("Provider verification API integration", () => {
 
   beforeAll(async () => {
     process.env.CLIENT_URL = "http://localhost:3000";
+    process.env.AUTH_RATE_LIMIT_TEST_NAMESPACE = "provider-verification-integration";
     process.env.JWT_ACCESS_SECRET = "provider-verification-integration-secret-long-enough";
     replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
     await mongoose.connect(replSet.getUri());
