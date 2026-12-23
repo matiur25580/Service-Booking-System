@@ -125,7 +125,7 @@ test("provider publishes availability and confirms a customer booking", async ({
 
   await expect(page.getByRole("heading", { name: "Customer bookings" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm booking" }).click();
-  await expect(page.getByRole("status")).toContainText("Booking status updated");
+  await expect(page.getByText("Booking status updated.", { exact: true })).toBeVisible();
   await expect(page.getByText("confirmed", { exact: true })).toBeVisible();
 });
 
