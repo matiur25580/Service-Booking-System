@@ -296,7 +296,7 @@ A reliability concept surfaces API/worker health, event history, and notificatio
 ## Local development
 
 ### Requirements
-- Node.js 20 or later
+- Node.js 20.19.0 or later
 - npm 10 or later
 - MongoDB replica-set URI for transaction-backed application workflows
 - Playwright Chromium for browser tests
@@ -306,7 +306,7 @@ A reliability concept surfaces API/worker health, event history, and notificatio
 ```bash
 git clone https://github.com/matiur25580/Service-Booking-System.git
 cd Service-Booking-System
-npm install
+npm ci
 cp server/.env.example server/.env
 cp client/.env.example client/.env.local
 ```
