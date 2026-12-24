@@ -100,6 +100,8 @@ After the read-only smoke check, use dedicated synthetic accounts to verify cust
 
 ## Administrator MFA recovery
 
+The proposed dual-control implementation contract is documented in [Trusted-Operator Recovery Design](admin-mfa-operator-recovery-design.md). It is a design only, not an implemented or approved recovery operation. Do not use it to justify manual database changes.
+
 The application requires administrators to complete TOTP enrollment before privileged access. Enrollment also issues ten recovery codes; the application stores hashes, displays the codes only once, and treats each code as single-use. Recovery-code rotation requires the current password and a fresh TOTP challenge, and invalidates the previous set.
 
 ### If an administrator still has a recovery code
