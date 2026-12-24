@@ -107,9 +107,11 @@ export const uploadProviderVerificationDocument = asyncHandler(async (req, res) 
     await session.withTransaction(async () => {
       const current = await ProviderVerification.findOne({ _id: verification._id, provider: req.user._id, status: "pending" }).session(session);
       if (!current) { const error = new Error("Verification is no longer accepting documents."); error.statusCode = 409; throw error; }
-      const currentCount = await ProviderVerificationDocument.countDocuments({ verification: current._id, deletedAt: null }).session(session);
-      if (currentCount >= 5) { const error = new Error("A verification submission can contain at most five documents."); error.statusCode = 409; throw error; }
-      [createdDocument] = await ProviderVerificationDocument.create([{ provider: req.user._id, verification: current._id, slot: currentCount, ...stored }], { session });
+      const activeDocuments = await ProviderVerificationDocument.find({ verification: current._id, deletedAt: null }).select("slot").session(session).lean();
+      const occupiedSlots = new Set(activeDocuments.map(({ slot }) => slot));
+      const availableSlot = [0, 1, 2, 3, 4].find((slot) => !occupiedSlots.has(slot));
+      if (availableSlot === undefined) { const error = new Error("A verification submission can contain at most five documents."); error.statusCode = 409; throw error; }
+      [createdDocument] = await ProviderVerificationDocument.create([{ provider: req.user._id, verification: current._id, slot: availableSlot, ...stored }], { session });
       current.documents.push(createdDocument._id);
       await current.save({ session });
       await AdminAuditLog.create([{ actor: req.user._id, action: "provider.verification_document_uploaded", targetType: "ProviderVerificationDocument", targetId: createdDocument._id, metadata: { providerId: req.user._id, verificationId: current._id, mimeType: stored.mimeType, size: stored.size, sha256: stored.sha256 } }], { session });
