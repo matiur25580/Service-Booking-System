@@ -68,10 +68,17 @@ const scanWithClamAv = (buffer) => new Promise((resolve, reject) => {
   socket.on("error", () => finish(new ProviderDocumentSecurityError("Malware scanner is unavailable; document was not accepted.", 503)));
   socket.on("data", (chunk) => {
     response += chunk.toString("utf8");
-    if (response.includes(" FOUND")) return finish(new ProviderDocumentSecurityError("The uploaded document failed malware scanning.", 422));
-    if (response.includes(" OK")) return finish();
-    if (response.includes(" ERROR")) return finish(new ProviderDocumentSecurityError("Malware scanning could not verify this document.", 503));
+    if (response.length > 4096) return finish(new ProviderDocumentSecurityError("Invalid malware scanner response.", 503));
+    const terminator = response.indexOf("\0");
+    if (terminator === -1) return;
+    if (terminator !== response.length - 1) return finish(new ProviderDocumentSecurityError("Invalid malware scanner response.", 503));
+    const reply = response.slice(0, terminator);
+    if (/^stream: .* FOUND$/.test(reply)) return finish(new ProviderDocumentSecurityError("The uploaded document failed malware scanning.", 422));
+    if (reply === "stream: OK") return finish();
+    return finish(new ProviderDocumentSecurityError("Malware scanning could not verify this document.", 503));
   });
+  socket.on("end", () => finish(new ProviderDocumentSecurityError("Malware scanner returned an incomplete response.", 503)));
+  socket.on("close", () => finish(new ProviderDocumentSecurityError("Malware scanner closed unexpectedly.", 503)));
   socket.on("connect", () => {
     socket.write(Buffer.from("zINSTREAM\0", "ascii"));
     const chunkSize = 64 * 1024;
