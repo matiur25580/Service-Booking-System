@@ -58,7 +58,7 @@ const expireRequests = async (session, filter = {}) => {
         action: "admin.mfa_recovery_expired",
         targetType: "User",
         targetId: request.target,
-        metadata: { requestId: request._id.toString(), eventActor: "system" }
+        metadata: { requestId: request._id.toString(), eventActor: "system", correlationId: request._id.toString(), outcome: "expired" }
       }], { session });
     }
   }
@@ -126,7 +126,9 @@ export const createAdminMfaRecoveryRequest = asyncHandler(async (req, res) => {
           requestId: request._id.toString(),
           incidentReference,
           verificationMethod,
-          identityVerified: true
+          identityVerified: true,
+          correlationId: req.id,
+          outcome: "requested"
         }
       }], { session });
     });
@@ -255,7 +257,9 @@ export const approveAdminMfaRecoveryRequest = asyncHandler(async (req, res) => {
           verificationMethod: recovery.verificationMethod,
           identityVerified: true,
           sessionsRevokedAt: now.toISOString(),
-          forcedReenrollment: true
+          forcedReenrollment: true,
+          correlationId: req.id,
+          outcome: "approved"
         }
       }], { session });
       targetId = target._id;
@@ -323,6 +327,9 @@ export const rejectAdminMfaRecoveryRequest = asyncHandler(async (req, res) => {
           requestId: recovery._id.toString(),
           requesterId: recovery.requester.toString(),
           incidentReference: recovery.incidentReference,
+          verificationMethod: recovery.verificationMethod,
+          correlationId: req.id,
+          outcome: "rejected",
           reasonCode
         }
       }], { session });
