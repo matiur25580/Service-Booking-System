@@ -95,6 +95,7 @@ describe("Trusted-operator administrator MFA recovery", () => {
     await request(app)
       .post("/api/v1/admin/security/mfa-recovery-requests")
       .set("Authorization", `Bearer ${deniedOperator.token}`)
+      .set("Origin", process.env.CLIENT_URL)
       .send({
         targetAdminId: target.user._id.toString(),
         password: "StrongPassword123",
@@ -108,6 +109,7 @@ describe("Trusted-operator administrator MFA recovery", () => {
     const created = await request(app)
       .post("/api/v1/admin/security/mfa-recovery-requests")
       .set("Authorization", `Bearer ${requester.token}`)
+      .set("Origin", process.env.CLIENT_URL)
       .send({
         targetAdminId: target.user._id.toString(),
         password: "StrongPassword123",
@@ -124,6 +126,7 @@ describe("Trusted-operator administrator MFA recovery", () => {
     await request(app)
       .post(`/api/v1/admin/security/mfa-recovery-requests/${requestId}/approve`)
       .set("Authorization", `Bearer ${requester.token}`)
+      .set("Origin", process.env.CLIENT_URL)
       .send({
         password: "StrongPassword123",
         code: requester.code,
@@ -134,6 +137,7 @@ describe("Trusted-operator administrator MFA recovery", () => {
     const listing = await request(app)
       .get("/api/v1/admin/security/mfa-recovery-requests")
       .set("Authorization", `Bearer ${approver.token}`)
+      .set("Origin", process.env.CLIENT_URL)
       .expect(200);
     expect(listing.body.data.requests).toHaveLength(1);
     expect(listing.body.data.requests[0].target.email).toBe(target.user.email);
@@ -143,6 +147,7 @@ describe("Trusted-operator administrator MFA recovery", () => {
     const approved = await request(app)
       .post(`/api/v1/admin/security/mfa-recovery-requests/${requestId}/approve`)
       .set("Authorization", `Bearer ${approver.token}`)
+      .set("Origin", process.env.CLIENT_URL)
       .send({
         password: "StrongPassword123",
         code: approver.code,
@@ -189,6 +194,7 @@ describe("Trusted-operator administrator MFA recovery", () => {
     await request(app)
       .post("/api/v1/admin/security/mfa-recovery-requests")
       .set("Authorization", `Bearer ${operator.token}`)
+      .set("Origin", process.env.CLIENT_URL)
       .send({
         targetAdminId: operator.user._id.toString(),
         password: "StrongPassword123",
@@ -202,6 +208,7 @@ describe("Trusted-operator administrator MFA recovery", () => {
     await request(app)
       .post("/api/v1/admin/security/mfa-recovery-requests")
       .set("Authorization", `Bearer ${operator.token}`)
+      .set("Origin", process.env.CLIENT_URL)
       .send({
         targetAdminId: target.user._id.toString(),
         password: "WrongPassword123",
