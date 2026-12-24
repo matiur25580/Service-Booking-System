@@ -98,14 +98,26 @@ After the read-only smoke check, use dedicated synthetic accounts to verify cust
 - Configure payment provider sandbox/live accounts, webhook secrets, refund permissions, and settlement reconciliation.
 - Run real device/browser accessibility review and staging E2E tests.
 
-## Administrator authenticator recovery
+## Administrator MFA recovery
 
-The application does not currently issue backup codes or support self-service MFA reset. If an administrator loses the authenticator device:
+The application requires administrators to complete TOTP enrollment before privileged access. Enrollment also issues ten recovery codes; the application stores hashes, displays the codes only once, and treats each code as single-use. Recovery-code rotation requires the current password and a fresh TOTP challenge, and invalidates the previous set.
 
-1. Open an incident/ticket and verify the administrator's identity through an independent, previously approved channel. Do not rely only on the signed-in browser session.
-2. Obtain approval from a second trusted repository/platform owner before changing the account.
-3. In a controlled maintenance window, remove the affected account's adminMfaSecretEncrypted, adminMfaPendingSecretEncrypted, adminMfaPendingExpiresAt, adminMfaEnabledAt, and adminMfaChallengeHash fields; increment authVersion by one; and revoke every active RefreshSession for that user.
-4. Record the operator, approver, account ID, incident reference, timestamp, and reason in the organization's external incident/audit system. Never copy the TOTP secret into the ticket.
-5. Require the administrator to sign in, enroll a new authenticator, and verify a fresh MFA challenge before restoring privileged production access.
+### If an administrator still has a recovery code
 
-Keep ADMIN_MFA_ENCRYPTION_KEY stable and backed up in the secret manager. Rotating or losing this key makes existing encrypted TOTP secrets unreadable; schedule a coordinated re-enrollment and key rotation rather than changing it ad hoc. TOTP enrollment is currently opt-in per administrator, so production release owners must verify that every production administrator is enrolled before treating MFA as enforced.
+1. Direct the administrator to use the application's supported recovery-code flow.
+2. Treat each recovery code as a secret equivalent to a one-time authenticator credential. It must not be pasted into tickets, chat, email, or incident notes.
+3. After successful recovery, require the administrator to enroll or confirm a working authenticator and rotate the remaining recovery codes from the authenticated security settings.
+4. Verify the administrator can complete a fresh MFA challenge before restoring normal privileged work.
+
+### If the administrator has lost both the authenticator and every unused recovery code
+
+There is no self-service bypass for this situation. The trusted-operator recovery procedure remains an operational prerequisite and must be formally approved and rehearsed before production use.
+
+Until that procedure has been approved:
+- Do not manually edit MFA fields, delete MFA secrets, change authentication versions, or delete refresh sessions based on an informal request.
+- Open an incident and suspend the affected administrator's privileged access through an already-supported, audited account/session control. If no safe supported control is available, escalate to the platform owner and hosting/database security owner before taking action.
+- Verify identity through an independent, pre-established channel and require approval from a second trusted operator.
+- Have the application owner define a least-privilege recovery operation that invalidates existing sessions and MFA credentials, records an immutable audit event, and forces fresh TOTP enrollment plus recovery-code issuance.
+- Test the procedure against a disposable staging account, review the audit evidence, and document operator roles, approvals, rollback, and emergency contacts before declaring the runbook complete.
+
+Keep `ADMIN_MFA_ENCRYPTION_KEY` stable and backed up in the secret manager. Rotating or losing this key can make existing encrypted TOTP secrets unreadable; schedule a coordinated re-enrollment and key rotation rather than changing it ad hoc. Production release owners must verify that every production administrator has completed mandatory enrollment and safely stored their one-time recovery codes.
