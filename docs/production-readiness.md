@@ -24,7 +24,8 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Confirm admin registration is disabled and admin accounts are provisioned through a trusted process.
 - [ ] Verify every administrator completes mandatory TOTP enrollment on first login; confirm unenrolled and legacy admin access/refresh sessions cannot reach admin routes.
 - [ ] Verify ten recovery codes are shown only once, stored as hashes, individually single-use, and audited when consumed; verify rotation requires the current password plus a fresh TOTP code and invalidates the previous set.
-- [ ] Define and rehearse trusted-operator identity verification and manual recovery for an administrator who loses both the authenticator and all recovery codes; no self-service reset endpoint is exposed.
+- [ ] Implement and security-review the [dual-control administrator MFA recovery design](admin-mfa-operator-recovery-design.md); require three distinct identities, fresh operator step-up, atomic session revocation, and append-only audit evidence.
+- [ ] Approve named recovery operators and independent identity-verification channels; rehearse success, rejection, expiry, replay, concurrency, and rollback in staging with disposable accounts before production use.
 - [ ] Verify customer/provider/admin authorization for every protected route.
 - [ ] Confirm refresh cookies are HttpOnly, Secure in production, and use the configured SameSite policy.
 - [ ] Review logs to ensure passwords, access tokens, refresh tokens, and sensitive location data are never logged.
