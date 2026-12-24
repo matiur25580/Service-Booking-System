@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import request from "supertest";
 import { getAdminTotpCode } from "../src/utils/admin-mfa.js";
 
 jest.unstable_mockModule("../src/services/provider-verification-security.js", () => ({
   scanAndStoreProviderDocument: jest.fn(async (buffer, metadata) => ({
-    storageKey: `test/${metadata.providerId}/${Date.now()}.pdf`,
+    storageKey: `test/${metadata.providerId}/${randomUUID()}.pdf`,
     originalName: metadata.originalName,
     mimeType: "application/pdf",
     size: buffer.length,
