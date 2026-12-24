@@ -15,7 +15,7 @@ const providerVerificationDocumentSchema = new mongoose.Schema({
   deletedAt: { type: Date }
 }, { timestamps: true });
 
-providerVerificationDocumentSchema.index({ verification: 1, slot: 1 }, { unique: true, partialFilterExpression: { deletedAt: { $exists: false } } });
+providerVerificationDocumentSchema.index({ verification: 1, slot: 1 }, { unique: true, partialFilterExpression: { deletedAt: null } });
 providerVerificationDocumentSchema.index({ verification: 1, uploadedAt: -1 });
 providerVerificationDocumentSchema.index({ provider: 1, deletedAt: 1 });
 
