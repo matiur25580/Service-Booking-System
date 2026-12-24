@@ -1,6 +1,6 @@
 # Administrator MFA Trusted-Operator Recovery Design
 
-> **Status: design proposal — not implemented.** This document defines the minimum security contract for a future recovery workflow. It does not authorize manual database changes or production recovery. Until the workflow is implemented, tested, approved, and rehearsed in staging, the existing fail-closed runbook remains in force.
+> **Status: implemented behind an explicit operator grant; not approved for production until staging rehearsal and security-owner sign-off.** The API is fail-closed and does not grant recovery permission to any administrator by default. This document describes implemented behavior and remaining release gates.
 
 ## Security objective
 
@@ -20,7 +20,7 @@ Recover an administrator who has lost both their authenticator and every unused 
 
 `pending -> approved | rejected | expired`
 
-- **Open request:** an authorized recovery operator selects the target administrator, supplies an incident reference, a constrained verification-method value, and a short factual rationale. The API stores only the target, requester, timestamps, expiry, state, and non-sensitive evidence references. It must reject self-recovery and duplicate active requests for the same target.
+- **Open request:** an authorized recovery operator selects the target administrator, supplies an incident reference, a constrained verification-method value, and a short factual rationale. The API stores only the target, requester, timestamps, expiry, state, incident reference, and constrained verification-method code. It must reject self-recovery and duplicate active requests for the same target.
 - **Review request:** a different authorized operator retrieves the pending request. The response must omit MFA secrets, recovery hashes, password data, tokens, and unnecessary target profile fields.
 - **Approve:** the second operator confirms independent verification and submits a fresh TOTP/password step-up. The server rechecks requester/approver/target separation, both operators' active status and permission, request expiry/state, and target identity inside a MongoDB transaction.
 - **Atomic recovery:** in that same transaction, mark the request approved; clear the target's encrypted active and pending TOTP secrets, pending setup expiry, recovery-code hashes, login challenge hash, and last-used TOTP step; increment `authVersion`; revoke every target refresh session; and append audit events for request and approval. Do not change the target's password or reactivate a disabled account.
@@ -33,14 +33,16 @@ Record append-only events for request creation, approval, rejection, and expiry.
 
 ## API contract to implement
 
-The eventual API should be a dedicated admin security surface, separate from ordinary user-facing MFA endpoints:
+The implemented API is a dedicated admin security surface, separate from ordinary user-facing MFA endpoints:
 
 - `POST /api/v1/admin/security/mfa-recovery-requests` — create a request.
 - `GET /api/v1/admin/security/mfa-recovery-requests` — list only actionable/minimal request metadata.
 - `POST /api/v1/admin/security/mfa-recovery-requests/:id/approve` — second operator approves and triggers the atomic reset.
 - `POST /api/v1/admin/security/mfa-recovery-requests/:id/reject` — second operator rejects.
 
-All endpoints require authentication, explicit recovery-operator authorization, strict Zod validation, shared rate limiting, CSRF/trusted-origin protections where applicable, and fresh password + TOTP step-up. Do not expose a generic endpoint that accepts arbitrary user IDs and clears MFA fields.
+All endpoints require an authenticated, MFA-enrolled admin with the explicit `admin:mfa-recovery` grant, strict Zod validation, the shared admin-MFA rate limiter, and a trusted Origin on mutations. Request creation and approval/rejection each require the acting operator's password plus a fresh, single-use TOTP step-up. The requester, approver, and target must be three distinct accounts. Do not expose a generic endpoint that accepts arbitrary user IDs and clears MFA fields.
+
+The grant is stored in the non-public `User.adminPermissions` field, defaults to an empty array, and is not writable through registration or ordinary admin APIs. A platform owner must provision named recovery operators through a separately approved, audited access-management process. No operator is enabled by default. The API requires the requester and approver to attest that independent identity verification was completed; it records the constrained verification method and incident reference, never raw identity evidence.
 
 ## Required tests before merge
 
@@ -57,4 +59,4 @@ All endpoints require authentication, explicit recovery-operator authorization, 
 
 Before production use, the platform owner must name recovery operators, grant the dedicated permission through a separately controlled process, define accepted out-of-band identity-verification channels, approve retention and alerting, and rehearse success, rejection, expiry, replay, concurrency, and rollback using disposable staging accounts. Capture sanitized evidence and obtain explicit security-owner sign-off. Confirm the normal admin MFA enrollment flow works after recovery.
 
-**Production gate:** this design is not a production procedure. Do not use manual database edits as a substitute. If two authorized operators or the approved verification channel are unavailable, keep the workflow closed and escalate to the platform/security owner.
+**Production gate:** implementation is not production approval. Do not use manual database edits as a substitute. If two authorized operators or the approved verification channel are unavailable, keep the workflow closed and escalate to the platform/security owner.
