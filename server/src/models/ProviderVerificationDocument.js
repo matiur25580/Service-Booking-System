@@ -12,10 +12,10 @@ const providerVerificationDocumentSchema = new mongoose.Schema({
   scanStatus: { type: String, required: true, enum: ["clean", "quarantined"], default: "clean" },
   scannedAt: { type: Date, required: true },
   uploadedAt: { type: Date, default: Date.now, required: true },
-  deletedAt: { type: Date, default: null }
+  deletedAt: { type: Date }
 }, { timestamps: true });
 
-providerVerificationDocumentSchema.index({ verification: 1, slot: 1 }, { unique: true, partialFilterExpression: { deletedAt: null } });
+providerVerificationDocumentSchema.index({ verification: 1, slot: 1 }, { unique: true, partialFilterExpression: { deletedAt: { $exists: false } } });
 providerVerificationDocumentSchema.index({ verification: 1, uploadedAt: -1 });
 providerVerificationDocumentSchema.index({ provider: 1, deletedAt: 1 });
 
