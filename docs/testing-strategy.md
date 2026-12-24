@@ -123,3 +123,11 @@ The test uses an ephemeral MongoDB replica set for the Socket.IO authentication 
 - sequential keyboard navigation through the back link, form fields, and submit button.
 
 These are regression smoke tests, not a full WCAG 2.2 AA audit. Before release, run an automated axe scan and manual keyboard/screen-reader review across customer, provider, and admin workflows, including dialogs, maps, validation errors, color contrast, focus visibility, reduced motion, and touch target sizing.
+
+
+## Provider verification evidence
+
+- The provider verification integration suite uses a MongoDB replica set and verifies provider-only uploads, admin-only document access, audited reads, clean-document approval gating, and the existing verification approval lifecycle. The storage/scanner adapter is mocked in this suite so tests do not require cloud credentials or a running ClamAV daemon.
+- `provider-verification-security.test.js` verifies file-signature rejection and fail-closed behavior when the malware scanner is not configured.
+- `client/e2e/provider-verification.spec.js` verifies the provider upload UI with API responses mocked at the browser boundary. This does not replace the API integration tests or a staging test against real private storage and ClamAV.
+- Before production release, verify public bucket access is blocked, scanner outage blocks uploads, signed preview URLs expire after 60 seconds, and object deletion/retention procedures work in the selected storage provider.

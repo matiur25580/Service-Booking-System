@@ -42,7 +42,7 @@ The latest verified GitHub Actions run should be treated as evidence only for th
 
 3. **Security and account trust**
    - MFA/passkeys for provider and admin accounts; secure recovery and session/device management.
-   - Provider legal/business profile and credential metadata submission, admin approve/reject review, validity expiry, public verified-provider trust signals, and transactional audit records are implemented on the feature branch. Private document upload/storage, malware scanning, and restricted evidence-file access remain gated on private object-storage configuration.
+   - Provider legal/business profile and credential metadata submission, admin approve/reject review, validity expiry, private evidence upload, file-signature validation, ClamAV scanning, private S3-compatible storage, short-lived admin preview URLs, and audited evidence access are implemented on the feature branch. Uploads remain disabled until private object storage and ClamAV are configured in the target environment.
    - Centralized authorization policy tests, admin step-up authentication, abuse reporting, and security event alerts.
    - Data export/deletion workflows, retention schedules, consent records, and access logging for sensitive data.
 

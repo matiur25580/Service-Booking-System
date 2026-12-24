@@ -214,3 +214,19 @@ Provider verification is separate from service-listing moderation. Providers can
 The verification record, provider account status, and admin audit entry are updated in one MongoDB transaction. Public service responses include a derived `provider.isVerified` trust signal; it is true only while the approved verification has not expired. Expired approvals are treated as unverified even if an expiry-maintenance job has not run.
 
 **Evidence/storage boundary:** this release stores credential metadata and an optional public registry reference only. It does not upload or persist identity documents. Private document upload, malware scanning, restricted admin document access, and retention/deletion controls require a configured private object-storage integration and remain a release-gated follow-up; do not attach sensitive files through public URLs.
+
+
+## Provider verification evidence endpoints
+
+All routes require a valid access token. Provider endpoints require the `provider` role; administrator document access requires the `admin` role.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/provider-verification/mine` | Read the authenticated provider verification status and safe evidence metadata. |
+| PUT | `/api/v1/provider-verification` | Submit or resubmit business and credential metadata. Resubmission invalidates prior evidence attachments. |
+| POST | `/api/v1/provider-verification/documents` | Upload one PDF/JPEG/PNG evidence file as multipart field `document` (8 MiB maximum; five files per submission). File signature and ClamAV scan are required before private storage. |
+| GET | `/api/v1/admin/provider-verifications` | List provider verification submissions and safe evidence metadata. |
+| GET | `/api/v1/admin/provider-verifications/:id/documents/:documentId/access` | Record an audit event and return a 60-second signed preview URL for a clean document. |
+| PATCH | `/api/v1/admin/provider-verifications/:id/review` | Approve/reject a submission. Approval requires at least one clean evidence document and still enforces credential expiry. |
+
+Uploads fail closed until private S3-compatible storage and a reachable ClamAV daemon are configured. Storage keys are never returned to clients. See [provider verification evidence security](provider-verification-security.md) for deployment configuration and bucket requirements.

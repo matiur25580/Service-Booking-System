@@ -14,6 +14,7 @@ const providerVerificationSchema = new mongoose.Schema({
   businessType: { type: String, required: true, enum: ["individual", "sole_proprietorship", "partnership", "company"] },
   serviceRegion: { type: String, required: true, trim: true, minlength: 2, maxlength: 160 },
   credentials: { type: [credentialSchema], default: [] },
+  documents: [{ type: mongoose.Schema.Types.ObjectId, ref: "ProviderVerificationDocument" }],
   status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending", index: true },
   submittedAt: { type: Date, required: true, default: Date.now },
   reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

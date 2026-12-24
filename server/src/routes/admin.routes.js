@@ -4,14 +4,16 @@ import { getNotificationQueueHealth, listNotificationDeadLetters, replayNotifica
 import { notificationOutboxIdSchema, notificationOutboxListSchema } from "../validators/notification-outbox.validators.js";
 import {
   listProviderVerifications,
-  reviewProviderVerification
+  reviewProviderVerification,
+  getProviderVerificationDocumentAccess
 } from "../controllers/provider-verification.controller.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
 import { validate } from "../middlewares/validate.js";
 import {
   providerVerificationListSchema,
-  providerVerificationReviewSchema
+  providerVerificationReviewSchema,
+  providerVerificationDocumentAccessSchema
 } from "../validators/provider-verification.validators.js";
 import { z } from "zod";
 
@@ -35,5 +37,6 @@ router.get("/notification-outbox/dead-letters", validate(notificationOutboxListS
 router.post("/notification-outbox/dead-letters/:id/replay", validate(notificationOutboxIdSchema), replayNotificationDeadLetter);
 router.get("/provider-verifications", validate(providerVerificationListSchema), listProviderVerifications);
 router.patch("/provider-verifications/:id/review", validate(providerVerificationReviewSchema), reviewProviderVerification);
+router.get("/provider-verifications/:id/documents/:documentId/access", validate(providerVerificationDocumentAccessSchema), getProviderVerificationDocumentAccess);
 
 export default router;

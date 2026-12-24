@@ -54,3 +54,5 @@ export const providerVerificationReviewSchema = z.object({
   params: z.object({ id: objectId }),
   query: z.object({})
 });
+
+export const providerVerificationDocumentAccessSchema = z.object({ body: z.object({}), params: z.object({ id: objectId, documentId: objectId }), query: z.object({}) });
