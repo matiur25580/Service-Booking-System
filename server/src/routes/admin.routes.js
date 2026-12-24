@@ -16,6 +16,19 @@ import {
   providerVerificationDocumentAccessSchema
 } from "../validators/provider-verification.validators.js";
 import { z } from "zod";
+import {
+  createAdminMfaRecoveryRequest,
+  listAdminMfaRecoveryRequests,
+  approveAdminMfaRecoveryRequest,
+  rejectAdminMfaRecoveryRequest
+} from "../controllers/admin-mfa-recovery.controller.js";
+import { authorizeAdminMfaRecoveryOperator } from "../middlewares/authorizeAdminMfaRecoveryOperator.js";
+import {
+  adminMfaRecoveryCreateSchema,
+  adminMfaRecoveryListSchema,
+  adminMfaRecoveryIdSchema,
+  adminMfaRecoveryRejectSchema
+} from "../validators/admin-mfa-recovery.validators.js";
 
 const router = Router();
 const userListSchema = z.object({
@@ -29,6 +42,15 @@ const userListSchema = z.object({
 });
 
 router.use(authenticate, authorize("admin"));
+router.get("/dashboard", getAdminDashboard);
+
+// Trusted-operator MFA recovery is isolated behind an explicit, separately provisioned grant.
+router.use("/security/mfa-recovery-requests", authorizeAdminMfaRecoveryOperator);
+router.post("/security/mfa-recovery-requests", validate(adminMfaRecoveryCreateSchema), createAdminMfaRecoveryRequest);
+router.get("/security/mfa-recovery-requests", validate(adminMfaRecoveryListSchema), listAdminMfaRecoveryRequests);
+router.post("/security/mfa-recovery-requests/:id/approve", validate(adminMfaRecoveryIdSchema), approveAdminMfaRecoveryRequest);
+router.post("/security/mfa-recovery-requests/:id/reject", validate(adminMfaRecoveryRejectSchema), rejectAdminMfaRecoveryRequest);
+
 router.get("/dashboard", getAdminDashboard);
 router.get("/users", validate(userListSchema), listAdminUsers);
 router.get("/audit-logs", validate(userListSchema), listAdminAuditLogs);
