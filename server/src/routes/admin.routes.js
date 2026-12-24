@@ -53,7 +53,6 @@ router.get("/security/mfa-recovery-requests", validate(adminMfaRecoveryListSchem
 router.post("/security/mfa-recovery-requests/:id/approve", requireTrustedOrigin, validate(adminMfaRecoveryIdSchema), approveAdminMfaRecoveryRequest);
 router.post("/security/mfa-recovery-requests/:id/reject", requireTrustedOrigin, validate(adminMfaRecoveryRejectSchema), rejectAdminMfaRecoveryRequest);
 
-router.get("/dashboard", getAdminDashboard);
 router.get("/users", validate(userListSchema), listAdminUsers);
 router.get("/audit-logs", validate(userListSchema), listAdminAuditLogs);
 router.get("/notification-queue", getNotificationQueueHealth);
