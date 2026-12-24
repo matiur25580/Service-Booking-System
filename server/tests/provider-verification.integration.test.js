@@ -21,6 +21,7 @@ describe("Provider verification API integration", () => {
   let replSet;
   let app;
   let User;
+  let Document;
   let providerToken;
   let customerToken;
   let adminToken;
@@ -34,6 +35,7 @@ describe("Provider verification API integration", () => {
     await mongoose.connect(replSet.getUri());
     app = (await import("../src/app.js")).default;
     User = (await import("../src/models/User.js")).default;
+    Document = (await import("../src/models/ProviderVerificationDocument.js")).default;
     await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
 
     const provider = await request(app).post("/api/v1/auth/register").send({
@@ -123,6 +125,18 @@ describe("Provider verification API integration", () => {
       .expect(201);
 
 
+
+    const uploadEvidence = () => request(app).post("/api/v1/provider-verification/documents")
+      .set("Authorization", `Bearer ${providerToken}`)
+      .attach("document", Buffer.from("%PDF-1.7 evidence"), { filename: "evidence.pdf", contentType: "application/pdf" });
+    for (let i = 0; i < 4; i++) await uploadEvidence().expect(201);
+    await uploadEvidence().expect(409);
+    const active = await Document.find({ verification: verificationId, deletedAt: null }).sort({ slot: 1 });
+    expect(active.map(({ slot }) => slot)).toEqual([0, 1, 2, 3, 4]);
+    await Document.updateOne({ _id: active[1]._id }, { $set: { deletedAt: new Date() } });
+    await uploadEvidence().expect(201);
+    const replacement = await Document.find({ verification: verificationId, deletedAt: null }).sort({ slot: 1 });
+    expect(replacement.map(({ slot }) => slot)).toEqual([0, 1, 2, 3, 4]);
 
     await request(app).patch(`/api/v1/admin/provider-verifications/${verificationId}/review`)
       .set("Authorization", `Bearer ${customerToken}`)
