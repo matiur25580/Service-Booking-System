@@ -184,11 +184,19 @@ export const approveAdminMfaRecoveryRequest = asyncHandler(async (req, res) => {
   const requestId = req.validated.params.id;
   const approverId = req.user._id;
   const now = new Date();
+  const expirySession = await mongoose.startSession();
+  try {
+    await expirySession.withTransaction(async () => {
+      await expireRequests(expirySession, { _id: requestId });
+    });
+  } finally {
+    await expirySession.endSession();
+  }
+
   const session = await mongoose.startSession();
   let targetId;
   try {
     await session.withTransaction(async () => {
-      await expireRequests(session, { _id: requestId });
       const recovery = await AdminMfaRecoveryRequest.findOne({
         _id: requestId,
         status: "pending",
@@ -271,11 +279,19 @@ export const rejectAdminMfaRecoveryRequest = asyncHandler(async (req, res) => {
   const requestId = req.validated.params.id;
   const approverId = req.user._id;
   const now = new Date();
+  const expirySession = await mongoose.startSession();
+  try {
+    await expirySession.withTransaction(async () => {
+      await expireRequests(expirySession, { _id: requestId });
+    });
+  } finally {
+    await expirySession.endSession();
+  }
+
   const session = await mongoose.startSession();
   let targetId;
   try {
     await session.withTransaction(async () => {
-      await expireRequests(session, { _id: requestId });
       const recovery = await AdminMfaRecoveryRequest.findOne({
         _id: requestId,
         status: "pending",
