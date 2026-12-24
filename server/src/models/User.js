@@ -7,24 +7,20 @@ const notificationPreferencesSchema = new mongoose.Schema({
 
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
-  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  password: { type: String, required: true, minlength: 8, select: false },
-  role: {
-    type: String,
-    enum: ["customer", "provider", "admin"],
-    default: "customer"
-  },
+  email: { type: String, required: true, lowercase: true, trim: true, unique: true },
+  password: { type: String, required: true, minlength: 8, maxlength: 72, select: false },
+  role: { type: String, enum: ["customer", "provider", "admin"], default: "customer" },
   providerVerificationStatus: {
     type: String,
     enum: ["not_submitted", "pending", "approved", "rejected"],
     default: "not_submitted"
   },
   providerVerificationExpiresAt: { type: Date, default: null },
-  notificationPreferences: {
-    type: notificationPreferencesSchema,
-    default: () => ({})
-  },
+  notificationPreferences: { type: notificationPreferencesSchema, default: () => ({}) },
   authVersion: { type: Number, default: 0 },
+  // Only platform owners may provision this grant through a separately controlled process.
+  // It is never writable through public registration or ordinary admin profile endpoints.
+  adminPermissions: { type: [String], default: [], select: false },
   adminMfaSecretEncrypted: { type: String, select: false, default: null },
   adminMfaPendingSecretEncrypted: { type: String, select: false, default: null },
   adminMfaPendingExpiresAt: { type: Date, default: null },
