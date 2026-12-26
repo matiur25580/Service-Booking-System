@@ -30,6 +30,25 @@ for (const [label, value] of [["STAGING_API_URL", apiOrigin], ["STAGING_CLIENT_U
 
 if (process.exitCode) process.exit(process.exitCode);
 
+// Check the actual frontend independently of the API's CORS configuration.
+try {
+  const response = await fetch(clientOrigin, {
+    headers: { Accept: "text/html" },
+    redirect: "error",
+    signal: AbortSignal.timeout(30000)
+  });
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!response.ok) {
+    fail(`Frontend returned HTTP ${response.status}.`);
+  } else if (!/^text\/html(?:;|$)/i.test(contentType)) {
+    fail("Frontend did not return an HTML document.");
+  } else {
+    pass("Frontend root responds successfully with HTML.");
+  }
+} catch (error) {
+  fail(`Frontend request failed: ${error.message}`);
+}
+
 const healthUrl = `${apiOrigin}/api/v1/health`;
 const timeout = AbortSignal.timeout(10000);
 
