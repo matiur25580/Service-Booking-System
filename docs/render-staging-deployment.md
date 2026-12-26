@@ -59,3 +59,5 @@ Use only synthetic staging data. Do not use real customer information.
 - The smoke test is read-only and does not create accounts or bookings.
 - Free Render services may sleep when idle; the first request after inactivity can be delayed.
 - Successful GitHub CI, a successful Render deploy, and a passing staging smoke test are separate checks. Record each result independently.
+- Use the [staging release evidence template](staging-release-evidence.md) to record the candidate commit, deployment status, verification results, blockers, and release decision.
+
