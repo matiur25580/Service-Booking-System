@@ -100,7 +100,7 @@ After the read-only smoke check, use dedicated synthetic accounts to verify cust
 
 ## Administrator MFA recovery
 
-The proposed dual-control implementation contract is documented in [Trusted-Operator Recovery Design](admin-mfa-operator-recovery-design.md). It is a design only, not an implemented or approved recovery operation. Do not use it to justify manual database changes.
+The dual-control API is implemented and documented in [Trusted-Operator Recovery Design](admin-mfa-operator-recovery-design.md), but is not approved for production until named operators are provisioned, verification channels are approved, and staging rehearsal/security sign-off are complete. Do not use manual database changes.
 
 The application requires administrators to complete TOTP enrollment before privileged access. Enrollment also issues ten recovery codes; the application stores hashes, displays the codes only once, and treats each code as single-use. Recovery-code rotation requires the current password and a fresh TOTP challenge, and invalidates the previous set.
 
@@ -113,13 +113,13 @@ The application requires administrators to complete TOTP enrollment before privi
 
 ### If the administrator has lost both the authenticator and every unused recovery code
 
-There is no self-service bypass for this situation. The trusted-operator recovery procedure remains an operational prerequisite and must be formally approved and rehearsed before production use.
+There is no self-service bypass for this situation. The trusted-operator API is available only to accounts explicitly granted `admin:mfa-recovery`; it must not be used in production until the platform/security owner approves the named operators and verification channels and a staging rehearsal has passed.
 
 Until that procedure has been approved:
 - Do not manually edit MFA fields, delete MFA secrets, change authentication versions, or delete refresh sessions based on an informal request.
 - Open an incident and suspend the affected administrator's privileged access through an already-supported, audited account/session control. If no safe supported control is available, escalate to the platform owner and hosting/database security owner before taking action.
 - Verify identity through an independent, pre-established channel and require approval from a second trusted operator.
-- Have the application owner define a least-privilege recovery operation that invalidates existing sessions and MFA credentials, records an immutable audit event, and forces fresh TOTP enrollment plus recovery-code issuance.
-- Test the procedure against a disposable staging account, review the audit evidence, and document operator roles, approvals, rollback, and emergency contacts before declaring the runbook complete.
+- If the production gates are approved, use the dedicated `/api/v1/admin/security/mfa-recovery-requests` workflow: one operator creates the request with password + fresh TOTP and records the approved out-of-band verification method/incident reference; a different operator reviews and approves with their own password + fresh TOTP. The application atomically clears the target MFA state, increments `authVersion`, revokes refresh sessions, and records audit events. The target must complete mandatory TOTP enrollment again.
+- Test success, rejection, expiry, replay, concurrent approval, transaction rollback, session revocation, and forced re-enrollment against disposable staging accounts. Review audit evidence and document operator roles, approvals, rollback, and emergency contacts before declaring the runbook complete.
 
 Keep `ADMIN_MFA_ENCRYPTION_KEY` stable and backed up in the secret manager. Rotating or losing this key can make existing encrypted TOTP secrets unreadable; schedule a coordinated re-enrollment and key rotation rather than changing it ad hoc. Production release owners must verify that every production administrator has completed mandatory enrollment and safely stored their one-time recovery codes.
