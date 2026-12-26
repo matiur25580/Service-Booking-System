@@ -89,7 +89,7 @@ describe("staging smoke CLI contract (local mock only)", () => {
   test("passes healthy API and exact trusted/untrusted CORS contract", async () => {
     const result = await runSmoke({ STAGING_API_URL: origin, STAGING_CLIENT_URL: origin });
     expect(result).toEqual(expect.objectContaining({ code: 0, stderr: "" }));
-    expect(result.stdout).toContain("Readiness probe passed");
+    expect(result.stdout).toContain("readiness probe passed");
     expect(result.stdout).toContain("CORS allows the configured frontend origin");
     expect(result.stdout).toContain("CORS does not grant access to an untrusted origin");
   });
