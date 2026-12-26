@@ -12,7 +12,7 @@ describe("backup-restore drill safety", () => {
 
   const writeCommand = (name, source) => {
     const commandPath = path.join(binDir, name);
-    fs.writeFileSync(commandPath, `#!/usr/bin/env bash\nset -e\n${source}\n`, { mode: 0o755 });
+    fs.writeFileSync(commandPath, \`#!/usr/bin/env bash\nset -e\n\${source}\n\`, { mode: 0o755 });
   };
 
   const runDrill = (overrides = {}) => spawnSync("bash", [scriptPath], {
@@ -20,7 +20,7 @@ describe("backup-restore drill safety", () => {
     encoding: "utf8",
     env: {
       ...process.env,
-      PATH: `${binDir}:${process.env.PATH}`,
+      PATH: \`\${binDir}:\${process.env.PATH}\`,
       COMMAND_LOG: commandLog,
       BACKUP_DIR: path.join(tempDir, "backups"),
       MONGODB_URI: "mongodb://source.example",
@@ -37,22 +37,22 @@ describe("backup-restore drill safety", () => {
     commandLog = path.join(tempDir, "commands.log");
     fs.mkdirSync(binDir);
 
-    writeCommand("mongodump", `
+    writeCommand("mongodump", \`
       printf 'mongodump\\n' >> "$COMMAND_LOG"
       for arg in "$@"; do
         case "$arg" in
-          --archive=*) touch "${arg#*=}" ;;
+          --archive=*) touch "\${arg#*=}" ;;
         esac
       done
-    `);
-    writeCommand("mongorestore", `printf 'mongorestore\\n' >> "$COMMAND_LOG"`);
-    writeCommand("mongosh", `
+    \`);
+    writeCommand("mongorestore", \`printf 'mongorestore\\n' >> "$COMMAND_LOG"\`);
+    writeCommand("mongosh", \`
       printf 'mongosh %s\\n' "$*" >> "$COMMAND_LOG"
-      if [[ "$*" == *"Restore preflight failed"* && "${MOCK_NON_EMPTY_TARGET:-0}" == "1" ]]; then
+      if [[ "$*" == *"Restore preflight failed"* && "\${MOCK_NON_EMPTY_TARGET:-0}" == "1" ]]; then
         echo "Restore preflight failed: target database is not empty." >&2
         exit 2
       fi
-    `);
+    \`);
   });
 
   afterEach(() => {
