@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
 
 const adminMfaRecoveryRequestSchema = new mongoose.Schema({
-  target: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  // The partial unique index below is the target lookup index; avoid a second
+  // target_1 index with a conflicting non-unique definition.
+  target: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   requester: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
   approver: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   status: {
