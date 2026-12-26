@@ -41,16 +41,19 @@ describe("backup-restore drill safety", () => {
       'printf "mongodump\\n" >> "$COMMAND_LOG"',
       'for arg in "$@"; do',
       '  case "$arg" in',
-      '    --archive=*) touch "$' + '{arg#*=}" ;;',
+      '    --archive=*) touch "${arg#*=}" ;;',
       '  esac',
       'done',
     ].join("\n"));
     writeCommand("mongorestore", 'printf "mongorestore\\n" >> "$COMMAND_LOG"');
     writeCommand("mongosh", [
       'printf "mongosh %s\\n" "$*" >> "$COMMAND_LOG"',
-      'if [[ "$*" == *"Restore preflight failed"* && "$' + '{MOCK_NON_EMPTY_TARGET:-0}" == "1" ]]; then',
+      'if [[ "$*" == *"Restore preflight failed"* && "${MOCK_NON_EMPTY_TARGET:-0}" == "1" ]]; then',
       '  echo "Restore preflight failed: target database is not empty." >&2',
       '  exit 2',
+      'fi',
+      'if [[ "$*" == *"Restore verification passed"* ]]; then',
+      '  echo "Restore verification passed. Collections=1, documents=1"',
       'fi',
     ].join("\n"));
   });
