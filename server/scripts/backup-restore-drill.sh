@@ -15,6 +15,18 @@ command -v mongodump >/dev/null || { echo "mongodump is required (MongoDB Databa
 command -v mongorestore >/dev/null || { echo "mongorestore is required (MongoDB Database Tools)." >&2; exit 2; }
 command -v mongosh >/dev/null || { echo "mongosh is required to verify the restored database." >&2; exit 2; }
 
+# Never let mongorestore merge into or overwrite an existing restore target.
+echo "Checking that the restore target database is empty..."
+mongosh "$MONGODB_RESTORE_URI" --quiet --eval "
+  const target = db.getSiblingDB('$MONGODB_RESTORE_DB');
+  const collections = target.getCollectionNames();
+  if (collections.length > 0) {
+    print('Restore preflight failed: target database is not empty.');
+    quit(2);
+  }
+  print('Restore target is empty.');
+"
+
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup_dir="${BACKUP_DIR:-./backups}"
 archive="$backup_dir/service-booking-$timestamp.archive.gz"
