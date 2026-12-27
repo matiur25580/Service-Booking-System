@@ -90,14 +90,17 @@ const handleConflict = (res, error) => {
 
 export const createAdminMfaRecoveryRequest = asyncHandler(async (req, res) => {
   const { targetAdminId, password, code, incidentReference, verificationMethod } = req.validated.body;
+  // Convert the strictly validated 24-character hex identifier to a BSON ObjectId
+  // before it is used in MongoDB filters.
+  const targetId = new mongoose.Types.ObjectId(targetAdminId);
   const now = new Date();
   const session = await mongoose.startSession();
   let created;
   try {
     await session.withTransaction(async () => {
-      await expireRequests(session, { target: targetAdminId });
+      await expireRequests(session, { target: targetId });
       const target = await User.findOne({
-        _id: targetAdminId,
+        _id: targetId,
         role: "admin",
         isActive: true,
         adminMfaEnabledAt: { $ne: null }
