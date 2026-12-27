@@ -37,6 +37,7 @@ npm run test:staging
 ```
 
 The smoke test checks:
+- Frontend root reachability and HTML response (30-second timeout; redirects fail).
 - API health response and MongoDB connection state.
 - Credentialed CORS for the exact frontend origin.
 - No CORS grant for an untrusted origin.
