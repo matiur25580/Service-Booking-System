@@ -24,8 +24,10 @@ This checklist is the release gate for the Service Booking System. A successful 
 - [ ] Confirm admin registration is disabled and admin accounts are provisioned through a trusted process.
 - [ ] Verify every administrator completes mandatory TOTP enrollment on first login; confirm unenrolled and legacy admin access/refresh sessions cannot reach admin routes.
 - [ ] Verify ten recovery codes are shown only once, stored as hashes, individually single-use, and audited when consumed; verify rotation requires the current password plus a fresh TOTP code and invalidates the previous set.
-- [ ] Implement and security-review the [dual-control administrator MFA recovery design](admin-mfa-operator-recovery-design.md); require three distinct identities, fresh operator step-up, atomic session revocation, and append-only audit evidence.
-- [ ] Approve named recovery operators and independent identity-verification channels; rehearse success, rejection, expiry, replay, concurrency, and rollback in staging with disposable accounts before production use.
+- [x] Implement dedicated dual-control administrator MFA recovery endpoints with three distinct identities, dedicated operator grants, password + single-use TOTP step-up, 30-minute expiry, atomic MFA reset, auth-version increment, refresh-session revocation, and audit events. CI must pass on the release SHA.
+- [ ] Provision named `admin:mfa-recovery` operators through the approved audited access-management process; verify no ordinary admin receives this grant by default.
+- [ ] Approve independent identity-verification channels and rehearse success, rejection, expiry, replay, concurrent approval, transaction rollback, session revocation, and forced re-enrollment in staging with disposable accounts before production use.
+- [ ] Obtain security-owner sign-off and document operator roster, incident escalation, audit retention, and rollback.
 - [ ] Verify customer/provider/admin authorization for every protected route.
 - [ ] Confirm refresh cookies are HttpOnly, Secure in production, and use the configured SameSite policy.
 - [ ] Review logs to ensure passwords, access tokens, refresh tokens, and sensitive location data are never logged.

@@ -9,6 +9,8 @@ import {
 } from "../controllers/provider-verification.controller.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { authorize } from "../middlewares/authorize.js";
+import { requireTrustedOrigin } from "../middlewares/requireTrustedOrigin.js";
+import { adminMfaRateLimiter } from "../middlewares/auth-rate-limit.js";
 import { validate } from "../middlewares/validate.js";
 import {
   providerVerificationListSchema,
@@ -16,6 +18,19 @@ import {
   providerVerificationDocumentAccessSchema
 } from "../validators/provider-verification.validators.js";
 import { z } from "zod";
+import {
+  createAdminMfaRecoveryRequest,
+  listAdminMfaRecoveryRequests,
+  approveAdminMfaRecoveryRequest,
+  rejectAdminMfaRecoveryRequest
+} from "../controllers/admin-mfa-recovery.controller.js";
+import { authorizeAdminMfaRecoveryOperator } from "../middlewares/authorizeAdminMfaRecoveryOperator.js";
+import {
+  adminMfaRecoveryCreateSchema,
+  adminMfaRecoveryListSchema,
+  adminMfaRecoveryIdSchema,
+  adminMfaRecoveryRejectSchema
+} from "../validators/admin-mfa-recovery.validators.js";
 
 const router = Router();
 const userListSchema = z.object({
@@ -30,6 +45,14 @@ const userListSchema = z.object({
 
 router.use(authenticate, authorize("admin"));
 router.get("/dashboard", getAdminDashboard);
+
+// Trusted-operator MFA recovery is isolated behind an explicit, separately provisioned grant.
+router.use("/security/mfa-recovery-requests", adminMfaRateLimiter, authorizeAdminMfaRecoveryOperator);
+router.post("/security/mfa-recovery-requests", requireTrustedOrigin, validate(adminMfaRecoveryCreateSchema), createAdminMfaRecoveryRequest);
+router.get("/security/mfa-recovery-requests", validate(adminMfaRecoveryListSchema), listAdminMfaRecoveryRequests);
+router.post("/security/mfa-recovery-requests/:id/approve", requireTrustedOrigin, validate(adminMfaRecoveryIdSchema), approveAdminMfaRecoveryRequest);
+router.post("/security/mfa-recovery-requests/:id/reject", requireTrustedOrigin, validate(adminMfaRecoveryRejectSchema), rejectAdminMfaRecoveryRequest);
+
 router.get("/users", validate(userListSchema), listAdminUsers);
 router.get("/audit-logs", validate(userListSchema), listAdminAuditLogs);
 router.get("/notification-queue", getNotificationQueueHealth);
